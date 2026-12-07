@@ -6,7 +6,7 @@ Digital replacement for the paper QAF food-safety log forms used across Universi
 
 ## What it is
 
-A single `index.html`. No build step, no dependencies, no backend.
+A single `public/index.html`. No build step, no dependencies, no backend.
 
 Fifteen log forms are defined as data at the top of the script and drawn by one rendering engine. Adding a form means adding a definition, not writing a new screen.
 
@@ -41,4 +41,4 @@ Each definition carries:
 
 ## Deploying
 
-Cloudflare Pages, connected to this repo. Framework preset **None**, build command blank, output directory `/`. Every push to `main` redeploys.
+Cloudflare Workers static assets, connected to this repo. `wrangler.jsonc` serves everything in `public/`. Every push to `main` redeploys.
