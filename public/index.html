@@ -986,12 +986,13 @@ function renderManager(){
   '<div class="am"><span>Due within the hour</span><b>'+n("soon")+'</b></div>'+
   '<div class="gr"><span>On schedule</span><b>'+(n("ok")+n("event"))+'</b></div>'+
   '<div><span>Not started</span><b>'+n("none")+'</b></div>'+
-  '<div class="gr"><span>Verified &amp; locked</span><b>'+n("verified")+'</b></div>'+
+  '<div class="gr"><span>Verified \u00b7 signed off</span><b>'+n("verified")+'</b></div>'+
   '<div class="tl"><span>Awaiting sign-off</span><b>'+unsigned+'</b></div>';
- const fl=[["all","Everything"],["blocked","Missing corrective action"],["overdue","Overdue"],["soon","Due soon"],["flagged","Out of range"],["event","As needed"],["verified","Verified & locked"],["none","Not started"]];
+ const fl=[["all","Everything"],["blocked","Missing corrective action"],["overdue","Overdue"],["soon","Due soon"],["flagged","Out of range"],["event","As needed"],["none","Not started"],["verified","Verified \u00b7 locked ("+done+")"]];
  document.getElementById("mgFilters").innerHTML=fl.map(([k,t])=>'<button class="chip" data-f="'+k+'" aria-pressed="'+(S.filter===k)+'">'+t+'</button>').join("");
  document.querySelectorAll("#mgFilters .chip").forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;renderManager()});
- let show=S.filter==="all"?stats:stats.filter(x=>x.st.s===S.filter);
+ const done=stats.filter(x=>x.st.s==="verified").length;
+ let show=S.filter==="all"?stats.filter(x=>x.st.s!=="verified"):stats.filter(x=>x.st.s===S.filter);
  const rank={blocked:0,overdue:1,soon:2,flagged:3,ok:4,event:5,verified:6,none:7};
  show.sort((a,b)=>rank[a.st.s]-rank[b.st.s]||a.i.loc.name.localeCompare(b.i.loc.name));
  const totalRows=show.length;show=show.slice(0,25);
@@ -1006,7 +1007,9 @@ function renderManager(){
    '<td><span class="pill '+st.pill+'">'+st.txt+'</span></td></tr>'});
  if(totalRows>show.length)body+='<tr><td colspan="5" style="color:var(--mut);font-weight:600">Showing '+show.length+' of '+totalRows+' — use the filters above to narrow it down.</td></tr>';
  document.getElementById("mgTable").innerHTML='<thead><tr><th>Form</th><th>Scope</th><th>Cadence</th><th>Entries recorded</th><th>Status</th></tr></thead><tbody>'+
-  (body||'<tr><td colspan="5" style="color:var(--mut)">Nothing matches that filter.</td></tr>')+'</tbody>';
+  (body||'<tr><td colspan="5" style="color:var(--mut)">'+(S.filter==="all"
+   ?"Everything in scope is signed off. Nothing waiting on you."
+   :"Nothing matches that filter.")+'</td></tr>')+'</tbody>';
  document.querySelectorAll("#mgTable [data-rev]").forEach(tr=>tr.onclick=()=>{S.review=tr.dataset.rev;S.revSheet=tr.dataset.sid;renderManager();window.scrollTo(0,0)});
  const sb=document.getElementById("signBox");
  sb.style.cssText="background:none;border:0;padding:0;margin-top:20px;text-align:right";
