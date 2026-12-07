@@ -1,0 +1,71 @@
+const fs=require('fs');
+const html=fs.readFileSync('public/index.html','utf8');
+const code=html.match(/<script>([\s\S]*)<\/script>/)[1];
+
+// minimal DOM so the real render functions can run
+function El(id){return{id,innerHTML:"",textContent:"",value:"",style:{},dataset:{},disabled:false,
+ classList:{toggle(){},add(){},remove(){},contains(){return false}},
+ setAttribute(){},getAttribute(){return""},appendChild(){},focus(){},
+ querySelector(){return El("q")},querySelectorAll(){return[]},
+ addEventListener(){},onclick:null,onchange:null,oninput:null,onkeydown:null}}
+const cache={};
+global.document={getElementById:id=>cache[id]||(cache[id]=El(id)),
+ querySelector:()=>El("q"),querySelectorAll:()=>[],createElement:t=>El(t),
+ addEventListener(){},body:El("body")};
+global.window={addEventListener(){},scrollTo(){},location:{hash:"",origin:"https://x",search:""}};
+global.location=global.window.location;
+global.navigator={onLine:true,clipboard:null};
+global.alert=()=>{};
+global.setTimeout=(f)=>0; global.setInterval=()=>0;
+global.fetch=async()=>({ok:true,json:async()=>({})});
+
+const sandbox={};
+const run=new Function(code+`
+;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor};`);
+run.call(sandbox);
+const t=sandbox.__t;
+
+let fails=0;
+function check(name,fn){try{fn();console.log("  ok  "+name)}catch(e){fails++;console.log("  FAIL "+name+": "+e.message)}}
+
+console.log("instances:",t.INST.length,"forms:",Object.keys(t.FORMS).length);
+
+check("instStatus with no live data",()=>{const st=t.instStatus(t.INST[0]);if(st.txt!=="Not started")throw new Error("expected Not started, got "+st.txt)});
+check("station card renders",()=>t.card(t.INST[0]));
+
+// sign a manager in and give them a live sheet
+t.S.mgr={email:"m@x.com",name:"M",role:"manager",locations:[t.LOCS[0].id]};
+t.S.liveFor="m@x.com";
+check("dashboard with zero records",()=>t.renderManager());
+
+const i0=t.INST.find(i=>i.loc.id===t.LOCS[0].id);
+const f0=t.FORMS[i0.code];
+const key=i0.code+"|"+i0.loc.id+"|"+(f0.scope==="station"?i0.target:"")+"|"+(f0.scope==="asset"?i0.target:"");
+t.S.live[key]={id:"SHEET1",form_code:i0.code,location_id:i0.loc.id,
+ station:f0.scope==="station"?i0.target:"",asset:f0.scope==="asset"?i0.target:"",
+ period_key:t.periodKeyFor(f0.sheet_period),status:"open",entries:2,flagged:1,blocked:0,
+ last_entry:new Date().toISOString().slice(0,19).replace("T"," ")};
+check("dashboard with an open sheet",()=>t.renderManager());
+check("open sheet shows a live status",()=>{const st=t.instStatus(i0);if(st.txt==="Not started")throw new Error("live row ignored")});
+
+t.S.live[key].status="verified";
+check("dashboard with a verified sheet",()=>t.renderManager());
+check("verified sheet reads as verified",()=>{const st=t.instStatus(i0);if(st.s!=="verified")throw new Error("got "+st.s)});
+
+t.S.filter="verified";
+check("verified filter",()=>t.renderManager());
+t.S.filter="all";
+
+t.S.review=i0.id;t.S.revSheet="SHEET1";
+t.S.rev={id:"SHEET1",sheet:{id:"SHEET1",period_key:"2026-12-07",status:"verified",verified_by:"m@x.com",verified_at:"2026-12-07 23:15:13"},
+ entries:[{id:1,data:{p:"Chicken",t1:"168"},initials:"LR",flagged:0,corrective:null,created_at:"2026-12-07 23:15:13"},
+          {id:2,data:{p:"Chili",t1:"120"},initials:"DL",flagged:1,corrective:"Reheated to 168",created_at:"2026-12-07 23:45:00"}]};
+check("review screen renders real entries",()=>{const h=t.renderReview();
+ if(!h.includes("Chicken"))throw new Error("entry data missing from review");
+ if(!h.includes("Reheated to 168"))throw new Error("corrective action missing")});
+
+t.S.review=null;t.S.revSheet=null;
+check("station tablet renders",()=>{t.S.unlocked=true;t.S.staPicked=true;t.renderStation()});
+
+console.log(fails?"\n"+fails+" FAILED":"\nall passed");
+process.exit(fails?1:0);

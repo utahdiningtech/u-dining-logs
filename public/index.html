@@ -841,7 +841,7 @@ mgLoc.innerHTML='<option value="all">All locations (6)</option>'+LOCS.map(l=>'<o
 function fillMgSta(){const v=mgLoc.value;
  if(v==="all"){mgSta.innerHTML='<option value="all">All stations</option>';mgSta.disabled=true}
  else{mgSta.disabled=false;const l=LOCS.find(x=>x.id===v);
-  mgSta.innerHTML='<option value="all">All stations</option>'+l.stations.map(s=>'<option>'+s+'</option>').join("")}}
+  mgSta.innerHTML='<option value="all">All stations</option>'+(l?l.stations.map(s=>'<option>'+s+'</option>').join(""):"")}}
 mgLoc.onchange=()=>{fillMgSta();renderManager()};mgSta.onchange=renderManager;fillMgSta();
 
 /* ---- opening a sheet to review it ---- */
@@ -988,10 +988,10 @@ function renderManager(){
   '<div><span>Not started</span><b>'+n("none")+'</b></div>'+
   '<div class="gr"><span>Verified \u00b7 signed off</span><b>'+n("verified")+'</b></div>'+
   '<div class="tl"><span>Awaiting sign-off</span><b>'+unsigned+'</b></div>';
+ const done=stats.filter(x=>x.st.s==="verified").length;
  const fl=[["all","Everything"],["blocked","Missing corrective action"],["overdue","Overdue"],["soon","Due soon"],["flagged","Out of range"],["event","As needed"],["none","Not started"],["verified","Verified \u00b7 locked ("+done+")"]];
  document.getElementById("mgFilters").innerHTML=fl.map(([k,t])=>'<button class="chip" data-f="'+k+'" aria-pressed="'+(S.filter===k)+'">'+t+'</button>').join("");
  document.querySelectorAll("#mgFilters .chip").forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;renderManager()});
- const done=stats.filter(x=>x.st.s==="verified").length;
  let show=S.filter==="all"?stats.filter(x=>x.st.s!=="verified"):stats.filter(x=>x.st.s===S.filter);
  const rank={blocked:0,overdue:1,soon:2,flagged:3,ok:4,event:5,verified:6,none:7};
  show.sort((a,b)=>rank[a.st.s]-rank[b.st.s]||a.i.loc.name.localeCompare(b.i.loc.name));
