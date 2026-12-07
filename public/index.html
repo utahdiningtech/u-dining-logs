@@ -166,6 +166,14 @@ td.req .cell{border-color:var(--crim);background:var(--crim-l)}
 .sh-foot{padding:12px 13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);background:var(--line-s)}
 .sh-foot .msg{font-size:13px;font-weight:700;color:var(--mut)}
 .sh-foot .msg.bad{color:var(--crim)}
+.sigbox{margin:14px 13px;border:1px solid var(--line);border-radius:var(--rad);overflow:hidden}
+.sigbox h5{margin:0;background:var(--line-s);padding:9px 12px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.sigrow{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px 16px 16px}
+.sigrow>div{min-width:0}
+.sigrow label{display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:700;margin-bottom:9px}
+.sigline{border-bottom:1.5px solid var(--line);min-height:30px;display:flex;align-items:flex-end;padding-bottom:4px;font-size:16px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sigline.blank{border-bottom-style:dashed;color:var(--mut);font-size:13px;font-weight:600}
+.sigline.done{border-bottom-color:var(--grn);color:var(--grn);font-family:Georgia,"Times New Roman",serif;font-style:italic}
 .card-item{border:1px solid var(--line);border-radius:var(--rad);margin:12px 13px;overflow:hidden}
 .card-item h5{margin:0;background:var(--line-s);padding:9px 12px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
 .leg{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px;padding:12px}
@@ -899,10 +907,16 @@ function renderReview(){
    '<td '+td+'>'+r.by+'</td>'+
    '<td style="padding:9px 8px">'+(r.bad?(r.c||'<span class="rowflag">Missing \u2014 chase this</span>'):(r.c||'<span style="color:var(--mut)">\u2014</span>'))+'</td></tr>').join("")
    :'<tr><td colspan="4" style="padding:14px 8px;color:var(--mut);font-weight:600">No entries recorded on this sheet yet.</td></tr>')+
-  '</tbody></table></div><div class="sh-foot">'+
-  (sg?'<div class="msg ok">✓ Verified by '+sg.by+' · '+sg.at+' · locked read-only</div>'
-   :'<div class="msg">Review the entries, then verify to lock this sheet.</div>'+
-    '<button class="btn sv" id="revSign" style="margin-left:auto">Verify &amp; lock</button>')+
+  '</tbody></table></div>'+
+  '<div class="sigbox"><h5>Manager verification</h5><div class="sigrow">'+
+   '<div><label>Signed by</label><div class="sigline '+(sg?'done':'blank')+'">'+(sg?sg.by:'not signed yet')+'</div></div>'+
+   '<div><label>Date verified</label><div class="sigline '+(sg?'done':'blank')+'">'+(sg?sg.at:'—')+'</div></div>'+
+  '</div></div>'+
+  '<div class="sh-foot">'+
+  (sg?'<div class="msg ok">✓ Signed off · the station can no longer add to this sheet</div>'+
+    (S.mgr&&S.mgr.role==="admin"?'<button class="btn" id="revOpen" style="margin-left:auto">Reopen sheet</button>':'')
+   :'<div class="msg">Read the entries above. Signing puts your name in the box and closes the sheet.</div>'+
+    '<button class="btn sv" id="revSign" style="margin-left:auto">Sign &amp; lock this sheet</button>')+
   '</div></div>'}
 
 function renderManager(){
@@ -964,9 +978,15 @@ function renderManager(){
   document.getElementById("revExport").onclick=()=>{S.exp=true;renderManager();window.scrollTo(0,0)};
   document.getElementById("revBack").onclick=()=>{S.review=null;S.exp=false;renderManager()};
   const rs=document.getElementById("revSign");
-  if(rs)rs.onclick=async function(){rs.disabled=true;rs.textContent="Verifying\u2026";
+  if(rs)rs.onclick=async function(){rs.disabled=true;rs.textContent="Signing\u2026";
    const r=await POST("/verify",{sheet:S.revSheet});
-   if(!r.ok){rs.disabled=false;rs.textContent="Verify & lock";
+   if(!r.ok){rs.disabled=false;rs.textContent="Sign & lock this sheet";
+    alert(r.error==="network"?"No connection \u2014 try again when you are back online.":r.error);return}
+   await loadLiveForManager();await loadReview(S.revSheet);renderManager()};
+  const ro=document.getElementById("revOpen");
+  if(ro)ro.onclick=async function(){ro.disabled=true;ro.textContent="Reopening\u2026";
+   const r=await POST("/reopen",{sheet:S.revSheet});
+   if(!r.ok){ro.disabled=false;ro.textContent="Reopen sheet";
     alert(r.error==="network"?"No connection \u2014 try again when you are back online.":r.error);return}
    await loadLiveForManager();await loadReview(S.revSheet);renderManager()};
   return}

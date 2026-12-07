@@ -67,6 +67,23 @@ const setCookie = (token) =>
 const clearCookie = () => `${COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`;
 
 /* ---------- period key: which sheet an entry belongs to ---------- */
+// A period_key says which shape of sheet this is: 2026-12-07 a day,
+// 2026-W1201 a week, 2026-12 a month. A day sheet may be signed at close of
+// business, which is the normal workflow. A week or month sheet signed while
+// its period is still running would lock the station out of the days still to
+// come, so that is refused and the reason is returned.
+function periodOpen(key, now) {
+  const d = now || new Date();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;          // daily: always signable
+  if (/^\d{4}-W\d{4}$/.test(key)) {
+    return key === periodKey("week", d) ? "week" : null;
+  }
+  if (/^\d{4}-\d{2}$/.test(key)) {
+    return key === periodKey("month", d) ? "month" : null;
+  }
+  return null;
+}
+
 function periodKey(kind, now) {
   const d = now || new Date();
   const y = d.getUTCFullYear();
@@ -221,8 +238,28 @@ async function api(req, env, url) {
     const sheet = await env.DB.prepare(`SELECT * FROM sheets WHERE id = ?1`).bind(body.sheet || "").first();
     if (!sheet || !user.locations.includes(sheet.location_id)) return bad("Not found.", 404);
     if (sheet.status === "verified") return bad("Already verified.", 409);
+    const stillOpen = periodOpen(sheet.period_key);
+    if (stillOpen) {
+      return bad(
+        `This ${stillOpen}'s sheet is still running (${sheet.period_key}). Signing it now would stop the station recording for the rest of the ${stillOpen}. Sign it once the ${stillOpen} is over.`,
+        409
+      );
+    }
     await env.DB.prepare(
       `UPDATE sheets SET status = 'verified', verified_by = ?1, verified_at = datetime('now') WHERE id = ?2`
+    ).bind(user.email, sheet.id).run();
+    return ok({ ok: true });
+  }
+
+  if (p === "/reopen" && method === "POST") {
+    if (user.role !== "admin") return bad("Only an admin can reopen a signed sheet.", 403);
+    const sheet = await env.DB.prepare(`SELECT * FROM sheets WHERE id = ?1`).bind(body.sheet || "").first();
+    if (!sheet) return bad("Not found.", 404);
+    if (sheet.status !== "verified") return bad("That sheet is already open.", 409);
+    await env.DB.prepare(
+      `UPDATE sheets SET status = 'open', verified_by = NULL, verified_at = NULL,
+              reopened_by = ?1, reopened_at = datetime('now'), reopen_count = reopen_count + 1
+         WHERE id = ?2`
     ).bind(user.email, sheet.id).run();
     return ok({ ok: true });
   }
