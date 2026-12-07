@@ -50,7 +50,6 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
     <button class="lang" id="langBtn">Español</button>
   </div>
 </header>
-<div class="demo-strip">Demo — sample data. 15 forms, each one a JSON definition drawn by a single engine. Scope and cadence come from the definition.</div>
 
 <div class="wrap">
 
@@ -448,7 +447,6 @@ const LOCS=[
   only_forms:["QAF-02","QAF-04","QAF-10","QAF-39","LOC-EQUIP","LOC-COOLER"]}];
 
 /* ============ INSTANCE GENERATION ============ */
-let seed=7;function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff}
 function formRunsAt(l,c){const f=FORMS[c];
  if(f.scope==="asset")return (l.assets[f.asset_type]||[]).length>0;
  if(c==="QAF-34")return (l.assets.wash_station||[]).length>0;
@@ -459,9 +457,7 @@ const INST=[];
 LOCS.forEach(l=>{ORDER.forEach(c=>{
  if(!formRunsAt(l,c))return;const f=FORMS[c];
  const mk=(target,kind)=>{
-  const since=+(rnd()*5.2).toFixed(1);
-  INST.push({id:l.id+"|"+c+"|"+(target||""),loc:l,code:c,target:target||"",kind:kind||"",
-   since, used:rnd()>.24, flagged:rnd()<.17?1+Math.floor(rnd()*2):0, blocked:0, filled:Math.floor(rnd()*9), signed:rnd()<.3})};
+  INST.push({id:l.id+"|"+c+"|"+(target||""),loc:l,code:c,target:target||"",kind:kind||""})};
  if(f.scope==="station"){l.stations.forEach(s=>mk(s,"station"))}
  else if(f.scope==="asset"){(l.assets[f.asset_type]||[]).forEach(a=>mk(a,"asset"))}
  else if(f.scope==="trip"){mk("Catering run · 10:40 am","trip")}
@@ -469,54 +465,84 @@ LOCS.forEach(l=>{ORDER.forEach(c=>{
   if(c==="QAF-34"){(l.assets.wash_station||[]).slice(0,n).forEach(a=>mk(a,"asset"))}
   else for(let i=0;i<n;i++)mk(n>1?"Kitchen "+(i+1):"","location")}
 })});
-INST.forEach(i=>{if(i.flagged&&rnd()<.55)i.blocked=1});
 function rebuildInstances(){
  INST.length=0;seed=7;
  LOCS.forEach(function(l){ORDER.forEach(function(c){
   if(!formRunsAt(l,c))return;const f=FORMS[c];
   const mk=function(target,kind){
-   const since=+(rnd()*5.2).toFixed(1);
-   INST.push({id:l.id+"|"+c+"|"+(target||""),loc:l,code:c,target:target||"",kind:kind||"",
-    since:since,used:rnd()>.24,flagged:rnd()<.17?1+Math.floor(rnd()*2):0,blocked:0,filled:Math.floor(rnd()*9),signed:rnd()<.3})};
+   INST.push({id:l.id+"|"+c+"|"+(target||""),loc:l,code:c,target:target||"",kind:kind||""})};
   if(f.scope==="station"){l.stations.forEach(function(st){mk(st,"station")})}
   else if(f.scope==="asset"){(l.assets[f.asset_type]||[]).forEach(function(a){mk(a,"asset")})}
   else if(f.scope==="trip"){mk("Catering run","trip")}
   else{const n=(l.copies&&l.copies[c])||1;
    if(c==="QAF-34"){(l.assets.wash_station||[]).slice(0,n).forEach(function(a){mk(a,"asset")})}
    else for(let i=0;i<n;i++)mk(n>1?"Kitchen "+(i+1):"","location")}})});
- INST.forEach(function(i){if(i.flagged&&rnd()<.55)i.blocked=1})}
+ }
+
+/* ============ LIVE DATA FROM THE DATABASE ============ */
+function periodKeyFor(kind){const d=new Date();
+ const y=d.getUTCFullYear(),m=String(d.getUTCMonth()+1).padStart(2,"0"),day=String(d.getUTCDate()).padStart(2,"0");
+ if(kind==="month")return y+"-"+m;
+ if(kind==="week"){const t=new Date(Date.UTC(y,d.getUTCMonth(),d.getUTCDate()));
+  t.setUTCDate(t.getUTCDate()-((t.getUTCDay()+6)%7));
+  return t.getUTCFullYear()+"-W"+String(t.getUTCMonth()+1).padStart(2,"0")+String(t.getUTCDate()).padStart(2,"0")}
+ return y+"-"+m+"-"+day}
+function liveKey(code,loc,station,asset){return code+"|"+loc+"|"+(station||"")+"|"+(asset||"")}
+function liveFor(i){const f=FORMS[i.code];
+ const st=f.scope==="station"?i.target:"",as=f.scope==="asset"?i.target:"";
+ const row=S.live[liveKey(i.code,i.loc.id,st,as)];
+ if(!row)return null;
+ return row.period_key===periodKeyFor(f.sheet_period)?row:null}
+function hoursSince(ts){if(!ts)return null;
+ const t=Date.parse(ts.replace(" ","T")+"Z");
+ if(isNaN(t))return null;
+ return (Date.now()-t)/3600000}
+async function loadLiveForLocation(locId){
+ const r=await API("/status?location="+encodeURIComponent(locId));
+ if(!r.ok)return;
+ (r.sheets||[]).forEach(function(x){S.live[liveKey(x.form_code,locId,x.station,x.asset)]=x})}
+async function loadLiveForManager(){
+ const r=await API("/sheets");
+ if(!r.ok)return;
+ S.live={};
+ (r.sheets||[]).forEach(function(x){S.live[liveKey(x.form_code,x.location_id,x.station,x.asset)]=x})}
 
 /* ============ CADENCE → STATUS ============ */
-function dueState(i){
- const f=FORMS[i.code],c=f.entry_cadence;
- if(c.type==="event")return{s:"event",txt:"As needed",pill:"p-ev"};
+function dueState(i,live){
+ const f=FORMS[i.code],c=f.entry_cadence,since=hoursSince(live&&live.last_entry);
+ if(since==null)return{s:"none",txt:"Not started",pill:"p-un"};
+ if(c.type==="event")return{s:"event",txt:"Last "+fmtAgo(since),pill:"p-ev"};
  if(c.type==="interval"){
-  if(i.since>c.hours)return{s:"overdue",txt:"Overdue "+(i.since-c.hours).toFixed(1)+" hr",pill:"p-ov"};
-  if(i.since>c.hours-0.6)return{s:"soon",txt:"Due in "+Math.round((c.hours-i.since)*60)+" min",pill:"p-soon"};
-  return{s:"ok",txt:"Done "+i.since.toFixed(1)+" hr ago",pill:"p-ok"}}
+  if(since>c.hours)return{s:"overdue",txt:"Overdue "+(since-c.hours).toFixed(1)+" hr",pill:"p-ov"};
+  if(since>c.hours-0.6)return{s:"soon",txt:"Due in "+Math.max(1,Math.round((c.hours-since)*60))+" min",pill:"p-soon"};
+  return{s:"ok",txt:"Done "+fmtAgo(since),pill:"p-ok"}}
  if(c.type==="fixed_times"){
-  const passed=c.times.filter(t=>parseT(t)<=nowH()).length;
-  const done=Math.max(0,passed-(i.since>2?1:0)-(i.since>4?1:0));
+  const passed=c.times.filter(function(t){return parseT(t)<=nowH()}).length;
+  const done=Math.min(passed,live.entries||0);
   if(done<passed)return{s:"overdue",txt:(passed-done)+" of "+passed+" slots missed",pill:"p-ov"};
   return{s:"ok",txt:done+" of "+c.times.length+" slots done",pill:"p-ok"}}
  if(c.type==="perday"){
-  const done=Math.min(c.times,Math.max(0,c.times-Math.floor(i.since/2)));
-  if(done<Math.min(c.times,2))return{s:"overdue",txt:done+" of "+c.times+" checks today",pill:"p-ov"};
+  const done=Math.min(c.times,live.entries||0);
+  if(done<c.times)return{s:"overdue",txt:done+" of "+c.times+" checks today",pill:"p-ov"};
   return{s:"ok",txt:done+" of "+c.times+" checks today",pill:"p-ok"}}
  if(c.type==="daily"){
-  if(i.since>8)return{s:"overdue",txt:"Not done today",pill:"p-ov"};
-  return{s:"ok",txt:"Done today",pill:"p-ok"}}
+  if(since>14)return{s:"overdue",txt:"Not done today",pill:"p-ov"};
+  return{s:"ok",txt:"Done "+fmtAgo(since),pill:"p-ok"}}
  if(c.type==="weekly"){
-  const d=Math.round(i.since);
-  if(d>6)return{s:"overdue",txt:"Overdue — "+d+" days",pill:"p-ov"};
-  return{s:"ok",txt:"Done "+d+" days ago",pill:"p-ok"}}
- return{s:"ok",txt:"—",pill:"p-ok"}}
+  const d=since/24;
+  if(d>7)return{s:"overdue",txt:"Overdue \u2014 "+Math.round(d)+" days",pill:"p-ov"};
+  return{s:"ok",txt:"Done "+fmtAgo(since),pill:"p-ok"}}
+ return{s:"ok",txt:"Done "+fmtAgo(since),pill:"p-ok"}}
+function fmtAgo(h){if(h<1)return Math.max(1,Math.round(h*60))+" min ago";
+ if(h<36)return h.toFixed(1)+" hr ago";return Math.round(h/24)+" days ago"}
 function instStatus(i){
- if(!i.used)return{s:"unused",txt:"Not in use",pill:"p-un"};
- if(i.blocked)return{s:"blocked",txt:"Corrective action missing",pill:"p-ov"};
- const d=dueState(i);
- if(d.s==="ok"&&i.flagged)return{s:"flagged",txt:i.flagged+" out of range",pill:"p-soon"};
- return d}
+ const live=liveFor(i);
+ if(!live)return{s:"none",txt:"Not started",pill:"p-un",live:null};
+ if(live.status==="verified")return{s:"verified",txt:"Verified \u00b7 locked",pill:"p-ok",live:live};
+ if(live.blocked)return{s:"blocked",txt:"Corrective action missing",pill:"p-ov",live:live};
+ const d=dueState(i,live);
+ if(d.s==="ok"&&live.flagged)return{s:"flagged",txt:live.flagged+" out of range",pill:"p-soon",live:live};
+ d.live=live;return d}
 
 /* ============ API ============ */
 async function API(path,opts){
@@ -529,7 +555,8 @@ function POST(p,b){return API(p,{method:"POST",body:JSON.stringify(b||{})})}
 /* ============ STATE & NAV ============ */
 const PINS={khv:"1111",phc:"2222",mil:"3333",epi:"4444",crv:"5555",prc:"6666"};
 const S={view:"station",lang:"en",loc:"khv",sta:"Hot Line 1",open:null,online:true,sheets:{},signed:{},filter:"all",
- unlocked:false,staPicked:false,gateLoc:null,pin:"",pinErr:false,justSubmitted:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null,adm:null};
+ unlocked:false,staPicked:false,gateLoc:null,pin:"",pinErr:false,justSubmitted:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null,adm:null,
+ live:{},rev:{id:null,sheet:null,entries:[]},revSheet:null,liveFor:null,liveBusy:false};
 function L(o){return (o&&(o[S.lang]||o.en))||""}
 function loc(){return LOCS.find(l=>l.id===S.loc)}
 const views={station:"v-station",manager:"v-manager",admin:"v-admin"};
@@ -607,7 +634,7 @@ fillStations();
 
 function instFor(code,target){return INST.find(i=>i.loc.id===S.loc&&i.code===code&&i.target===(target||""))}
 function card(i){const f=FORMS[i.code],st=instStatus(i);
- const cls=st.s==="overdue"||st.s==="blocked"?"ov":st.s==="soon"||st.s==="flagged"?"soon":(st.s==="event"||st.s==="unused")?"":"okl";
+ const cls=st.s==="overdue"||st.s==="blocked"?"ov":st.s==="soon"||st.s==="flagged"?"soon":(st.s==="event"||st.s==="none")?"":"okl";
  const byAsset=f.scope==="asset"&&i.target;
  const big=byAsset?i.target:L(f.title);
  const small=byAsset?(L(f.title)+' · '+L(f.entry_cadence.label)):(L(f.entry_cadence.label)+(i.target?' · '+i.target:''));
@@ -639,7 +666,8 @@ function renderGate(){
    if(S.pin.length===4){
     const tryKey=S.pin;S.pin="";
     POST("/unlock",{location:S.gateLoc,key:tryKey}).then(function(r){
-     if(r.ok){S.loc=S.gateLoc;S.unlocked=true;locSel.value=S.loc;fillStations()}else{S.pinErr=true}
+     if(r.ok){S.loc=S.gateLoc;S.unlocked=true;locSel.value=S.loc;fillStations();
+       loadLiveForLocation(S.loc).then(renderStation)}else{S.pinErr=true}
      renderStation()});return}
    renderStation()})}
  else{const l=loc();
@@ -691,13 +719,13 @@ function validate(f,sh){
  return (sh.rows||[]).some(r=>rowStarted(f,r))?null:"Nothing entered yet — fill in a row first."}
 
 function renderSheet(id){
- const i=INST.find(x=>x.id===id),f=FORMS[i.code],sh=sheet(id),l=i.loc,st=instStatus(i);
+ const i=INST.find(x=>x.id===id),f=FORMS[i.code],sh=sheet(id),l=i.loc,st=instStatus(i),lv=st.live;
  let h='<div class="sheet"><div class="sh-top"><div><div class="code">'+f.code+(f.src==="local"?" · LOCALLY MADE":"")+'</div><h3>'+L(f.title)+'</h3></div>'+
   '<div class="sh-acts"><button class="btn pri" id="backBtn">All logs</button></div></div>';
  h+='<div class="meta"><div><span>Unit</span><b>'+l.name+' · '+l.unit+'</b></div>'+
   '<div><span>Scope</span><b>'+({location:"Location",station:"Station",asset:"Equipment",trip:"Trip"}[f.scope])+(i.target?" · "+i.target:"")+'</b></div>'+
-  '<div><span>Sheet</span><b>'+({day:"Mon 12/07/2026",week:"Week of 12/01",month:"December 2026"}[f.sheet_period])+'</b></div>'+
-  '<div><span>Verification</span><b>'+(S.signed[id]?'✓ '+S.signed[id].by:'<span style="color:var(--mut)">Pending</span>')+'</b></div></div>';
+  '<div><span>Sheet</span><b>'+periodKeyFor(f.sheet_period)+'</b></div>'+
+  '<div><span>Verification</span><b>'+(lv&&lv.status==="verified"?'✓ verified':'<span style="color:var(--mut)">Pending</span>')+'</b></div></div>';
  h+='<div class="cad"><span>Cadence: '+L(f.entry_cadence.label)+'</span><span class="pill '+st.pill+'">'+st.txt+'</span></div>';
  if(f.header_fields)h+='<div class="leg" style="border-bottom:1px solid var(--line)">'+f.header_fields.map(x=>'<div><label>'+L(x.label)+'</label><input class="inp" style="width:100%" placeholder="—"></div>').join("")+'</div>';
  if(f.thermometers)h+='<div class="therm"><h4>'+(S.lang==="en"?"Thermometer verification":"Verificación del termómetro")+'</h4>'+l.therms.map(t=>'<b>'+t+'</b>').join("")+'</div>';
@@ -792,10 +820,9 @@ function wireSheet(){
   else{S.queue.push({code:i.code,target:i.target,loc:i.loc.id});
    S.justSubmitted="✓ Saved on this tablet — "+S.queue.length+" waiting. They send themselves the moment the network is back."}
   paintNet();
-  i.used=true;                      // first submit starts tracking this log here
   delete S.sheets[id];              // hand back a fresh blank form
-  i.since=0;i.flagged=0;i.blocked=0; // cadence clock restarts
-  renderStation()};
+  renderStation();
+  if(S.online)loadLiveForLocation(i.loc.id).then(renderStation);};
  document.querySelectorAll("#sheetHost input.cell,#sheetHost .inp").forEach(el=>{
   if(el.dataset.i!=null)el.oninput=()=>{sh.rows[+el.dataset.i][el.dataset.k]=el.value;refresh()};
   else if(el.dataset.ci!=null&&el.dataset.ck2)el.oninput=()=>{sh.items[+el.dataset.ci][el.dataset.ck2]=el.value;refresh()}});
@@ -834,47 +861,29 @@ function fillMgSta(){const v=mgLoc.value;
 mgLoc.onchange=()=>{fillMgSta();renderManager()};mgSta.onchange=renderManager;fillMgSta();
 
 /* ---- opening a sheet to review it ---- */
-const INIT_POOL=["RM","DL","JT","MB","AC","KS","PV"];
-function rseed(s){let h=11;for(let k=0;k<s.length;k++)h=(h*31+s.charCodeAt(k))&0x7fffffff;
- return()=>{h=(h*1103515245+12345)&0x7fffffff;return h/0x7fffffff}}
-function pick(a,R){return a[Math.floor(R()*a.length)]}
-function subjFor(code,i,R){
- if(code==="QAF-04"||code==="LOC-COOLER")return i.target||"Cooler";
- if(code==="QAF-10")return pick(["Sanitizer bucket","Prep surface","Slicer station"],R);
- if(code==="QAF-11")return pick(i.loc.therms,R);
- if(code==="QAF-34")return i.target||"Wash station";
- if(code==="QAF-02"||code==="QAF-02A")return pick(["Chicken breast, raw","Romaine, chopped","Shell eggs","Shredded cheese"],R);
- if(code==="QAF-39")return pick(["Plastic fragment","Metal shaving","Glass chip"],R);
- if(code==="LOC-EQUIP")return pick(["Service points","Dish room"],R);
- return pick(["Herb roasted chicken","Mac & cheese","Garden salad","Beef chili","Turkey gravy","Roasted vegetables"],R)}
-function readFor(code,bad,R){const n=(a,b)=>Math.round(a+R()*(b-a));
- switch(code){
-  case"QAF-04":case"LOC-COOLER":return (bad?n(44,52):n(34,41))+"°F";
-  case"QAF-03":return (bad?n(112,132):n(142,168))+"°F";
-  case"QAF-10":return (bad?pick([150,180,600],R):400)+" ppm";
-  case"QAF-11":return (bad?n(34,37):32)+"°F";
-  case"QAF-34":return "pH "+(bad?(3.8+R()*.8):(2.9+R()*.5)).toFixed(1);
-  case"QAF-05":return n(166,174)+"°F cook · "+(bad?n(74,86):n(58,69))+"°F @2h";
-  case"QAF-02":case"QAF-02A":return (bad?n(46,54):n(34,40))+"°F";
-  case"QAF-22":return n(60,180)+" portions";
-  case"QAF-27":return n(142,152)+"°F dep · "+(bad?n(96,120):n(138,146))+"°F arr";
-  case"QAF-28":return n(1,4)+" hr on TPHC";
-  case"QAF-39":return bad?"Removed from service":"Logged, not removed";
-  case"LOC-EQUIP":return bad?n(1,3)+" items broken":"All checked";
-  case"LOC-CHICKEN":return (bad?n(150,162):n(166,178))+"°F pulled";
-  default:return "Recorded"}}
-function corrFor(R){return pick(["Moved to Walk-in 1, service call placed","Discarded, new batch started",
- "Reheated to 168°F and returned to line","Bucket remade, retested at 400 ppm","Thermometer pulled, swapped for spare"],R)}
-function reviewRows(i){const R=rseed(i.id),n=3+Math.floor(R()*5),out=[];
- for(let k=0;k<n;k++){const h=7+Math.floor(R()*11),m=Math.floor(R()*12)*5;
-  const bad=i.flagged>0&&k>=n-i.flagged;
-  out.push({t:((h%12)||12)+":"+String(m).padStart(2,"0")+(h<12?" am":" pm"),
-   s:subjFor(i.code,i,R),v:readFor(i.code,bad,R),by:pick(INIT_POOL,R),bad,
-   c:bad?(i.blocked&&k===n-1?"":corrFor(R)):""})}
- return out}
-function renderPaper(i,rows){const f=FORMS[i.code],sg=S.signed[i.id];
+function entryTime(ts){if(!ts)return"\u2014";
+ const d=new Date(ts.replace(" ","T")+"Z");
+ if(isNaN(d))return ts;
+ return d.toLocaleString([],{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"})}
+function entryDetail(code,data){const f=FORMS[code],out=[];
+ Object.keys(data||{}).forEach(function(k){const v=data[k];
+  if(v===""||v==null||(Array.isArray(v)&&!v.length))return;
+  const col=(f.columns||[]).find(function(c){return c.k===k});
+  out.push((col?L(col):k)+": "+(Array.isArray(v)?v.join(", "):v))});
+ return out.length?out.join(" \u00b7 "):"(blank)"}
+function reviewRows(i){
+ return (S.rev.entries||[]).map(function(e){
+  return{t:entryTime(e.created_at),s:entryDetail(i.code,e.data),
+   by:e.initials||"\u2014",bad:!!e.flagged,c:e.corrective||""}})}
+async function loadReview(sheetId){
+ S.rev={id:sheetId,sheet:null,entries:[]};
+ const r=await API("/sheet/"+encodeURIComponent(sheetId));
+ if(r.ok){S.rev.sheet=r.sheet;S.rev.entries=r.entries||[]}}
+function renderPaper(i,rows){const f=FORMS[i.code],psh=S.rev.sheet||{};
+ const sg=psh.status==="verified"?{by:psh.verified_by,at:entryTime(psh.verified_at)}:null;
  const blanks=Math.max(0,14-rows.length);
- const per={day:["Date:","Fecha:","12/07/2026"],week:["Week of:","Semana de:","12/01/2026"],month:["Month:","Mes:","December 2026"]}[f.sheet_period];
+ const pk=psh.period_key||periodKeyFor(f.sheet_period);
+ const per={day:["Date:","Fecha:",pk],week:["Week of:","Semana de:",pk],month:["Month:","Mes:",pk]}[f.sheet_period];
  return'<div class="paper"><div class="ptop">'+
   '<div><b>Unit Name/Number:</b><i>Nombre de la Unidad/Número:</i><em>'+i.loc.name+' · '+i.loc.unit+'</em></div>'+
   '<div><b>'+per[0]+'</b><i>'+per[1]+'</i><em>'+per[2]+'</em></div>'+
@@ -890,20 +899,22 @@ function renderPaper(i,rows){const f=FORMS[i.code],sg=S.signed[i.id];
   '<span>Generated from U Dining Logs</span></div></div>'}
 
 function renderReview(){
- const i=INST.find(x=>x.id===S.review),f=FORMS[i.code],rows=reviewRows(i),sg=S.signed[i.id];
+ const i=INST.find(x=>x.id===S.review),f=FORMS[i.code],rows=reviewRows(i),sh=S.rev.sheet||{};
+ const sg=sh.status==="verified"?{by:sh.verified_by,at:entryTime(sh.verified_at)}:null;
  const td='style="padding:9px 8px;font-weight:600"';
  return'<div class="sheet"><div class="sh-top"><div><div class="code">'+f.code+'</div><h3>'+L(f.title)+'</h3></div>'+
   '<div class="sh-acts"><button class="btn gh" id="revExport">Export for auditor</button>'+
   '<button class="btn pri" id="revBack">← Back to list</button></div></div>'+
   '<div class="meta"><div><span>Unit</span><b>'+i.loc.name+'</b></div>'+
   '<div><span>'+({location:"Location",station:"Station",asset:"Equipment",trip:"Trip"}[f.scope])+'</span><b>'+(i.target||i.loc.unit)+'</b></div>'+
-  '<div><span>Sheet</span><b>'+({day:"Mon 12/07/2026",week:"Week of 12/01",month:"December 2026"}[f.sheet_period])+'</b></div>'+
+  '<div><span>Sheet</span><b>'+(sh.period_key||"\u2014")+'</b></div>'+
   '<div><span>Entries</span><b>'+rows.length+'</b></div></div>'+
-  '<div class="tblwrap"><table class="log" style="min-width:680px"><thead><tr><th>Time</th><th>Entry</th><th>Reading</th><th>By</th><th>Corrective action</th></tr></thead><tbody>'+
-  rows.map(r=>'<tr><td '+td+'>'+r.t+'</td><td '+td+'>'+r.s+'</td>'+
-   '<td style="padding:9px 8px;font-weight:800;color:var('+(r.bad?'--crim':'--grn')+')">'+r.v+(r.bad?' ⚠':'')+'</td>'+
+  '<div class="tblwrap"><table class="log" style="min-width:680px"><thead><tr><th>Date / time</th><th>What was recorded</th><th>By</th><th>Corrective action</th></tr></thead><tbody>'+
+  (rows.length?rows.map(r=>'<tr><td '+td+'>'+r.t+'</td>'+
+   '<td style="padding:9px 8px;font-weight:700;color:var('+(r.bad?'--crim':'--ink')+')">'+r.s+(r.bad?' \u26a0':'')+'</td>'+
    '<td '+td+'>'+r.by+'</td>'+
-   '<td style="padding:9px 8px">'+(r.bad?(r.c||'<span class="rowflag">Missing — chase this</span>'):'<span style="color:var(--mut)">—</span>')+'</td></tr>').join("")+
+   '<td style="padding:9px 8px">'+(r.bad?(r.c||'<span class="rowflag">Missing \u2014 chase this</span>'):(r.c||'<span style="color:var(--mut)">\u2014</span>'))+'</td></tr>').join("")
+   :'<tr><td colspan="4" style="padding:14px 8px;color:var(--mut);font-weight:600">No entries recorded on this sheet yet.</td></tr>')+
   '</tbody></table></div><div class="sh-foot">'+
   (sg?'<div class="msg ok">✓ Verified by '+sg.by+' · '+sg.at+' · locked read-only</div>'
    :'<div class="msg">Review the entries, then verify to lock this sheet.</div>'+
@@ -935,6 +946,10 @@ function renderManager(){
   document.getElementById("mgGo").onclick=go;
   document.getElementById("mgPin").onkeydown=e=>{if(e.key==="Enter")go()};
   return}
+ if(S.liveFor!==S.mgr.email&&!S.liveBusy){S.liveBusy=true;
+  loadLiveForManager().then(function(){S.liveFor=S.mgr.email;S.liveBusy=false;renderManager()});
+  wrapEl.innerHTML='<div class="gate"><p>Loading your sheets\u2026</p></div>';
+  [kpiEl,filEl,signEl,barEl].forEach(e=>e.style.display="none");return}
  const allowed=S.mgr.locations||[];
  if(!allowed.length){
   [kpiEl,filEl,signEl,barEl].forEach(e=>e.style.display="none");
@@ -952,6 +967,9 @@ function renderManager(){
   [kpiEl,filEl,signEl,barEl].forEach(e=>e.style.display="none");
   wrapEl.style.border="0";wrapEl.style.background="transparent";
   const inst0=INST.find(x=>x.id===S.review);
+  if(S.rev.id!==S.revSheet){
+   wrapEl.innerHTML='<div class="gate"><p>Loading the recorded entries\u2026</p></div>';
+   loadReview(S.revSheet).then(renderManager);return}
   if(S.exp){
    wrapEl.innerHTML='<div class="bar"><button class="btn pri" id="expBack">← Back to entries</button>'+
     '<span style="font-size:13px;color:var(--mut);font-weight:600">This is what the inspector gets — same layout as the paper form.</span></div>'+
@@ -962,8 +980,11 @@ function renderManager(){
   document.getElementById("revExport").onclick=()=>{S.exp=true;renderManager();window.scrollTo(0,0)};
   document.getElementById("revBack").onclick=()=>{S.review=null;S.exp=false;renderManager()};
   const rs=document.getElementById("revSign");
-  if(rs)rs.onclick=()=>{const inst=INST.find(x=>x.id===S.review);if(inst)inst.signed=true;
-   S.signed[S.review]={by:S.mgr.email,at:"12/07/2026 2:09 PM MST"};renderManager()};
+  if(rs)rs.onclick=async function(){rs.disabled=true;rs.textContent="Verifying\u2026";
+   const r=await POST("/verify",{sheet:S.revSheet});
+   if(!r.ok){rs.disabled=false;rs.textContent="Verify & lock";
+    alert(r.error==="network"?"No connection \u2014 try again when you are back online.":r.error);return}
+   await loadLiveForManager();await loadReview(S.revSheet);renderManager()};
   return}
  [kpiEl,filEl,signEl,barEl].forEach(e=>e.style.display="");
  wrapEl.style.border="";wrapEl.style.background="";
@@ -973,38 +994,40 @@ function renderManager(){
  if(mgSta.value!=="all")rows=rows.filter(i=>i.target===mgSta.value||FORMS[i.code].scope!=="station");
  const stats=rows.map(i=>({i,st:instStatus(i)}));
  const n=s=>stats.filter(x=>x.st.s===s).length;
- const unsigned=rows.filter(i=>!i.signed).length;
+ const unsigned=stats.filter(x=>x.st.live&&x.st.live.status!=="verified"&&(x.st.live.entries||0)>0).length;
  document.getElementById("mgKpi").innerHTML=
   '<div class="tl"><span>Live sheets in scope</span><b>'+rows.length+'</b></div>'+
   '<div class="cr"><span>Overdue by cadence</span><b>'+n("overdue")+'</b></div>'+
   '<div class="cr"><span>Missing corrective action</span><b>'+n("blocked")+'</b></div>'+
   '<div class="am"><span>Due within the hour</span><b>'+n("soon")+'</b></div>'+
   '<div class="gr"><span>On schedule</span><b>'+(n("ok")+n("event"))+'</b></div>'+
-  '<div><span>Not in use</span><b>'+n("unused")+'</b></div>'+
+  '<div><span>Not started</span><b>'+n("none")+'</b></div>'+
+  '<div class="gr"><span>Verified &amp; locked</span><b>'+n("verified")+'</b></div>'+
   '<div class="tl"><span>Awaiting sign-off</span><b>'+unsigned+'</b></div>';
- const fl=[["all","Everything"],["blocked","Missing corrective action"],["overdue","Overdue"],["soon","Due soon"],["flagged","Out of range"],["event","As needed"],["unused","Not in use"]];
+ const fl=[["all","Everything"],["blocked","Missing corrective action"],["overdue","Overdue"],["soon","Due soon"],["flagged","Out of range"],["event","As needed"],["verified","Verified & locked"],["none","Not started"]];
  document.getElementById("mgFilters").innerHTML=fl.map(([k,t])=>'<button class="chip" data-f="'+k+'" aria-pressed="'+(S.filter===k)+'">'+t+'</button>').join("");
  document.querySelectorAll("#mgFilters .chip").forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;renderManager()});
  let show=S.filter==="all"?stats:stats.filter(x=>x.st.s===S.filter);
- const rank={blocked:0,overdue:1,soon:2,flagged:3,ok:4,event:5,unused:6};
+ const rank={blocked:0,overdue:1,soon:2,flagged:3,ok:4,event:5,verified:6,none:7};
  show.sort((a,b)=>rank[a.st.s]-rank[b.st.s]||a.i.loc.name.localeCompare(b.i.loc.name));
  const totalRows=show.length;show=show.slice(0,25);
  let body="",lastLoc="";
  show.forEach(({i,st})=>{const f=FORMS[i.code];
   if(i.loc.name!==lastLoc){lastLoc=i.loc.name;body+='<tr class="grp"><td colspan="5">'+lastLoc+' · '+i.loc.unit+'</td></tr>'}
-  body+='<tr data-rev="'+i.id+'" style="cursor:pointer"><td class="l">'+f.code+'<small>'+L(f.title)+'</small></td>'+
+  const sid=st.live?(st.live.id||""):"";
+  body+='<tr'+(sid?' data-rev="'+i.id+'" data-sid="'+sid+'" style="cursor:pointer"':'')+'><td class="l">'+f.code+'<small>'+L(f.title)+'</small></td>'+
    '<td><span class="tag t-'+({location:"loc",station:"sta",asset:"ast",trip:"trip"}[f.scope])+'">'+f.scope+'</span>'+(i.target?'<small>'+i.target+'</small>':'')+'</td>'+
    '<td>'+L(f.entry_cadence.label)+'</td>'+
-   '<td>'+(i.flagged?'<span class="pill p-soon">'+i.flagged+' out of range</span>':'<span style="color:var(--mut)">—</span>')+'</td>'+
+   '<td>'+(st.live?((st.live.entries||0)+(st.live.flagged?' <span class="pill p-soon">'+st.live.flagged+' flagged</span>':'')):'<span style="color:var(--mut)">\u2014</span>')+'</td>'+
    '<td><span class="pill '+st.pill+'">'+st.txt+'</span></td></tr>'});
  if(totalRows>show.length)body+='<tr><td colspan="5" style="color:var(--mut);font-weight:600">Showing '+show.length+' of '+totalRows+' — use the filters above to narrow it down.</td></tr>';
- document.getElementById("mgTable").innerHTML='<thead><tr><th>Form</th><th>Scope</th><th>Cadence</th><th>Readings</th><th>Status</th></tr></thead><tbody>'+
+ document.getElementById("mgTable").innerHTML='<thead><tr><th>Form</th><th>Scope</th><th>Cadence</th><th>Entries recorded</th><th>Status</th></tr></thead><tbody>'+
   (body||'<tr><td colspan="5" style="color:var(--mut)">Nothing matches that filter.</td></tr>')+'</tbody>';
- document.querySelectorAll("#mgTable [data-rev]").forEach(tr=>tr.onclick=()=>{S.review=tr.dataset.rev;renderManager();window.scrollTo(0,0)});
+ document.querySelectorAll("#mgTable [data-rev]").forEach(tr=>tr.onclick=()=>{S.review=tr.dataset.rev;S.revSheet=tr.dataset.sid;renderManager();window.scrollTo(0,0)});
  const sb=document.getElementById("signBox");
  sb.style.cssText="background:none;border:0;padding:0;margin-top:20px;text-align:right";
  sb.innerHTML='<button class="btn" id="mgOut">Sign out</button>';
- document.getElementById("mgOut").onclick=async function(){await POST("/logout");S.mgr=null;S.review=null;S.scopedFor=null;renderManager()}}
+ document.getElementById("mgOut").onclick=async function(){await POST("/logout");S.mgr=null;S.review=null;S.scopedFor=null;S.live={};S.liveFor=null;S.rev={id:null,sheet:null,entries:[]};renderManager()}}
 
 /* ============ SETUP (one-time password link) ============ */
 function renderSetup(token){

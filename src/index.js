@@ -167,6 +167,23 @@ async function api(req, env, url) {
     return ok({ ok: true, sheet: sheetId });
   }
 
+  /* --- public status for one location, so a tablet can show what is done --- */
+  if (p === "/status") {
+    const loc = url.searchParams.get("location") || "";
+    if (!loc) return bad("location is required.");
+    const rows = await env.DB.prepare(
+      `SELECT s.id, s.form_code, s.station, s.asset, s.period_key, s.status,
+              COUNT(e.id) AS entries,
+              SUM(CASE WHEN e.flagged = 1 THEN 1 ELSE 0 END) AS flagged,
+              SUM(CASE WHEN e.flagged = 1 AND (e.corrective IS NULL OR e.corrective = '') THEN 1 ELSE 0 END) AS blocked,
+              MAX(e.created_at) AS last_entry
+         FROM sheets s LEFT JOIN entries e ON e.sheet_id = s.id
+        WHERE s.location_id = ?1
+        GROUP BY s.id`
+    ).bind(loc).all();
+    return ok({ sheets: rows.results || [] });
+  }
+
   /* --- everything below needs a signed-in user --- */
   const user = await currentUser(req, env);
   if (!user) return bad("Not signed in.", 401);
