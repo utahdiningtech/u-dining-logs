@@ -857,6 +857,10 @@ function entryTime(ts){if(!ts)return"\u2014";
  const d=new Date(ts.replace(" ","T")+"Z");
  if(isNaN(d))return ts;
  return d.toLocaleString([],{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"})}
+function signTime(ts){if(!ts)return"\u2014";
+ const d=new Date(ts.replace(" ","T")+"Z");
+ if(isNaN(d))return ts;
+ return d.toLocaleString([],{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}
 function entryDetail(code,data){const f=FORMS[code],out=[];
  Object.keys(data||{}).forEach(function(k){const v=data[k];
   if(v===""||v==null||(Array.isArray(v)&&!v.length))return;
@@ -872,7 +876,7 @@ async function loadReview(sheetId){
  const r=await API("/sheet/"+encodeURIComponent(sheetId));
  if(r.ok){S.rev.sheet=r.sheet;S.rev.entries=r.entries||[]}}
 function renderPaper(i,rows){const f=FORMS[i.code],psh=S.rev.sheet||{};
- const sg=psh.status==="verified"?{by:psh.verified_by,at:entryTime(psh.verified_at)}:null;
+ const sg=psh.status==="verified"?{by:psh.verified_by,at:signTime(psh.verified_at)}:null;
  const blanks=Math.max(0,14-rows.length);
  const pk=psh.period_key||periodKeyFor(f.sheet_period);
  const per={day:["Date:","Fecha:",pk],week:["Week of:","Semana de:",pk],month:["Month:","Mes:",pk]}[f.sheet_period];
@@ -892,7 +896,7 @@ function renderPaper(i,rows){const f=FORMS[i.code],psh=S.rev.sheet||{};
 
 function renderReview(){
  const i=INST.find(x=>x.id===S.review),f=FORMS[i.code],rows=reviewRows(i),sh=S.rev.sheet||{};
- const sg=sh.status==="verified"?{by:sh.verified_by,at:entryTime(sh.verified_at)}:null;
+ const sg=sh.status==="verified"?{by:sh.verified_by,at:signTime(sh.verified_at)}:null;
  const td='style="padding:9px 8px;font-weight:600"';
  return'<div class="sheet"><div class="sh-top"><div><div class="code">'+f.code+'</div><h3>'+L(f.title)+'</h3></div>'+
   '<div class="sh-acts"><button class="btn gh" id="revExport">Export for auditor</button>'+
