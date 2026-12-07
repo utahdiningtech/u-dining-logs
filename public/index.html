@@ -260,7 +260,10 @@ table.fm tr:last-child td{border-bottom:0}
   <h2 class="sec">Manager access <span>— tick a location to let that manager see its submitted forms</span></h2>
   <div class="fwrap"><table class="fm" id="admTable"></table></div>
   <div class="bar" style="margin-top:12px"><input class="inp" id="newMgr" type="email" placeholder="add manager email" style="min-width:270px"><button class="btn" id="addMgr">Add manager</button></div>
+  <div id="setupLink" style="display:none;margin-top:12px"></div>
 </section>
+
+<div id="setupOverlay" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:60;overflow:auto"></div>
 
 </div>
 
@@ -467,6 +470,21 @@ LOCS.forEach(l=>{ORDER.forEach(c=>{
   else for(let i=0;i<n;i++)mk(n>1?"Kitchen "+(i+1):"","location")}
 })});
 INST.forEach(i=>{if(i.flagged&&rnd()<.55)i.blocked=1});
+function rebuildInstances(){
+ INST.length=0;seed=7;
+ LOCS.forEach(function(l){ORDER.forEach(function(c){
+  if(!formRunsAt(l,c))return;const f=FORMS[c];
+  const mk=function(target,kind){
+   const since=+(rnd()*5.2).toFixed(1);
+   INST.push({id:l.id+"|"+c+"|"+(target||""),loc:l,code:c,target:target||"",kind:kind||"",
+    since:since,used:rnd()>.24,flagged:rnd()<.17?1+Math.floor(rnd()*2):0,blocked:0,filled:Math.floor(rnd()*9),signed:rnd()<.3})};
+  if(f.scope==="station"){l.stations.forEach(function(st){mk(st,"station")})}
+  else if(f.scope==="asset"){(l.assets[f.asset_type]||[]).forEach(function(a){mk(a,"asset")})}
+  else if(f.scope==="trip"){mk("Catering run","trip")}
+  else{const n=(l.copies&&l.copies[c])||1;
+   if(c==="QAF-34"){(l.assets.wash_station||[]).slice(0,n).forEach(function(a){mk(a,"asset")})}
+   else for(let i=0;i<n;i++)mk(n>1?"Kitchen "+(i+1):"","location")}})});
+ INST.forEach(function(i){if(i.flagged&&rnd()<.55)i.blocked=1})}
 
 /* ============ CADENCE → STATUS ============ */
 function dueState(i){
@@ -500,44 +518,67 @@ function instStatus(i){
  if(d.s==="ok"&&i.flagged)return{s:"flagged",txt:i.flagged+" out of range",pill:"p-soon"};
  return d}
 
+/* ============ API ============ */
+async function API(path,opts){
+ try{const r=await fetch("/api"+path,Object.assign({headers:{"Content-Type":"application/json"},credentials:"same-origin"},opts||{}));
+  const j=await r.json().catch(function(){return{}});
+  return r.ok?Object.assign({ok:true},j):{ok:false,error:j.error||("HTTP "+r.status)}}
+ catch(e){return{ok:false,error:"network"}}}
+function POST(p,b){return API(p,{method:"POST",body:JSON.stringify(b||{})})}
+
 /* ============ STATE & NAV ============ */
 const PINS={khv:"1111",phc:"2222",mil:"3333",epi:"4444",crv:"5555",prc:"6666"};
 const S={view:"station",lang:"en",loc:"khv",sta:"Hot Line 1",open:null,online:true,sheets:{},signed:{},filter:"all",
- unlocked:false,staPicked:false,gateLoc:null,pin:"",pinErr:false,justSubmitted:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null};
+ unlocked:false,staPicked:false,gateLoc:null,pin:"",pinErr:false,justSubmitted:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null,adm:null};
 function L(o){return (o&&(o[S.lang]||o.en))||""}
 function loc(){return LOCS.find(l=>l.id===S.loc)}
 const views={station:"v-station",manager:"v-manager",admin:"v-admin"};
 const ADMIN="lakshminarasimha.ravipati@compass-usa.com";
-const MGRMAP={
- "lakshminarasimha.ravipati@compass-usa.com":["khv","phc","mil","epi","crv","prc"],
- "rdm@compass-usa.com":["khv","phc","mil","epi","crv","prc"],
- "khv.manager@compass-usa.com":["khv"],
- "phc.manager@compass-usa.com":["phc"],
- "mil.manager@compass-usa.com":["mil"],
- "epi.manager@compass-usa.com":["epi"],
- "crv.manager@compass-usa.com":["crv"],
- "prc.manager@compass-usa.com":["prc"]};
 function go(v){S.view=v;Object.entries(views).forEach(([k,id])=>document.getElementById(id).classList.toggle("on",k===v));
  Object.keys(views).forEach(k=>document.getElementById("t-"+k).setAttribute("aria-selected",String(k===v)));
  if(location.hash.slice(1)!==v)location.hash=v;
  if(v==="manager")renderManager();if(v==="admin")renderAdmin()}
-function renderAdmin(){
- const emails=Object.keys(MGRMAP);
- document.getElementById("admTable").innerHTML='<thead><tr><th>Manager</th>'+
-  LOCS.map(l=>'<th style="text-align:center">'+l.name+'</th>').join("")+'</tr></thead><tbody>'+
-  emails.map(e=>'<tr><td><b>'+e+'</b>'+(MGRMAP[e].length===LOCS.length?' <span class="tag t-loc">all</span>':'')+
-   (MGRMAP[e].length?'':' <span class="tag t-local">no access</span>')+'</td>'+
-   LOCS.map(l=>'<td style="text-align:center"><input type="checkbox" style="width:19px;height:19px;accent-color:var(--teal)" data-e="'+e+'" data-l="'+l.id+'"'+(MGRMAP[e].includes(l.id)?' checked':'')+'></td>').join("")+
-   '</tr>').join("")+'</tbody>';
- document.querySelectorAll("#admTable input[data-e]").forEach(cb=>cb.onchange=()=>{
-  const e=cb.dataset.e,l=cb.dataset.l;
-  if(cb.checked){if(!MGRMAP[e].includes(l))MGRMAP[e].push(l)}else MGRMAP[e]=MGRMAP[e].filter(x=>x!==l);
-  if(S.mgr&&S.mgr.email===e)S.scopedFor=null;
-  renderAdmin()});
- document.getElementById("addMgr").onclick=()=>{
-  const el=document.getElementById("newMgr"),v=(el.value||"").trim().toLowerCase();
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))return;
-  if(!MGRMAP[v])MGRMAP[v]=[];el.value="";renderAdmin()}}
+async function renderAdmin(){
+ const t=document.getElementById("admTable"),box=document.getElementById("setupLink");
+ if(box){box.style.display="none";box.innerHTML=""}
+ const me=await API("/me");
+ if(!me.ok){t.innerHTML='<tbody><tr><td style="padding:16px;color:var(--mut)">Sign in on the Dashboard tab first.</td></tr></tbody>';return}
+ if(me.role!=="admin"){t.innerHTML='<tbody><tr><td style="padding:16px;color:var(--mut)">Admins only.</td></tr></tbody>';return}
+ const us=await API("/admin/users"),ls=await API("/admin/locations");
+ if(!us.ok||!ls.ok){t.innerHTML='<tbody><tr><td style="padding:16px;color:var(--crim)">Could not load managers.</td></tr></tbody>';return}
+ S.adm={users:us.users,locs:ls.locations};
+ t.innerHTML='<thead><tr><th>Manager</th>'+S.adm.locs.map(l=>'<th style="text-align:center">'+l.name+'</th>').join("")+'<th></th></tr></thead><tbody>'+
+  S.adm.users.map(u=>'<tr><td><b>'+u.email+'</b>'+
+   (u.role==="admin"?' <span class="tag t-loc">admin</span>':'')+
+   (u.has_password?'':' <span class="tag t-local">not set up</span>')+
+   (u.active?'':' <span class="tag t-local">disabled</span>')+
+   '<br><span style="color:var(--mut);font-size:12px">'+u.name+'</span></td>'+
+   S.adm.locs.map(l=>'<td style="text-align:center"><input type="checkbox" style="width:19px;height:19px;accent-color:var(--teal)" data-u="'+u.id+'" data-l="'+l.id+'"'+(u.locations.indexOf(l.id)>=0?' checked':'')+(u.role==="admin"?' disabled':'')+'></td>').join("")+
+   '<td style="white-space:nowrap">'+(u.role==="admin"?'':'<button class="linkb" data-reset="'+u.id+'">reset password</button>')+'</td></tr>').join("")+
+  '</tbody>';
+ t.querySelectorAll("input[data-u]").forEach(function(cb){cb.onchange=async function(){
+  var id=cb.dataset.u,u=S.adm.users.filter(function(x){return x.id===id})[0];
+  var next=cb.checked?u.locations.concat([cb.dataset.l]):u.locations.filter(function(x){return x!==cb.dataset.l});
+  var r=await POST("/admin/users/"+id,{locations:next});
+  if(r.ok){u.locations=next;S.scopedFor=null}else{cb.checked=!cb.checked;alert(r.error)}}});
+ t.querySelectorAll("[data-reset]").forEach(function(b){b.onclick=async function(){
+  var r=await POST("/admin/users/"+b.dataset.reset,{reset:true});
+  if(r.ok)showSetupLink(r.setup_token,"Password reset. Send them this one-time link:");else alert(r.error)}});
+ document.getElementById("addMgr").onclick=async function(){
+  var el=document.getElementById("newMgr"),v=(el.value||"").trim().toLowerCase();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){alert("Enter a valid email address.");return}
+  var r=await POST("/admin/users",{email:v,name:v.split("@")[0],locations:[]});
+  if(!r.ok){alert(r.error);return}
+  el.value="";await renderAdmin();
+  showSetupLink(r.setup_token,"Manager created. Send them this one-time link so they can set a password:")}}
+
+function showSetupLink(token,label){
+ var url=location.origin+"/?setup="+token;
+ var box=document.getElementById("setupLink");
+ box.style.display="";
+ box.innerHTML='<div class="flash" style="word-break:break-all">'+label+'<br><b>'+url+'</b>'+
+  '<br><button class="btn" id="copyLink" style="margin-top:8px">Copy link</button></div>';
+ document.getElementById("copyLink").onclick=function(){if(navigator.clipboard)navigator.clipboard.writeText(url).catch(function(){})}}
 Object.keys(views).forEach(k=>document.getElementById("t-"+k).onclick=()=>go(k));
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(views[h]&&h!==S.view)go(h)});
 document.getElementById("langBtn").onclick=()=>{S.lang=S.lang==="en"?"es":"en";
@@ -596,8 +637,10 @@ function renderGate(){
   g.querySelectorAll("[data-key]").forEach(b=>b.onclick=()=>{const k=b.dataset.key;S.pinErr=false;
    if(k==="back")S.pin=S.pin.slice(0,-1);else if(k==="clear")S.pin="";else if(S.pin.length<4)S.pin+=k;
    if(S.pin.length===4){
-    if(S.pin===PINS[S.gateLoc]){S.loc=S.gateLoc;S.unlocked=true;S.pin="";locSel.value=S.loc;fillStations()}
-    else{S.pinErr=true;S.pin=""}}
+    const tryKey=S.pin;S.pin="";
+    POST("/unlock",{location:S.gateLoc,key:tryKey}).then(function(r){
+     if(r.ok){S.loc=S.gateLoc;S.unlocked=true;locSel.value=S.loc;fillStations()}else{S.pinErr=true}
+     renderStation()});return}
    renderStation()})}
  else{const l=loc();
   g.innerHTML='<div class="gate"><h3>'+l.name+'</h3><p>Which station is this tablet at?</p>'+
@@ -744,7 +787,8 @@ function wireSheet(){
  const ar=document.getElementById("addRow");
  if(ar)ar.onclick=()=>{if(f.layout==="cards")sh.items.push({handling:[],corrective:[]});else sh.rows.push({});renderStation()};
  document.getElementById("submitBtn").onclick=()=>{
-  if(S.online)S.justSubmitted="✓ Submitted and sent for verification — blank sheet ready for the next entry.";
+  saveSheet(i,f,sh);
+  if(S.online)S.justSubmitted="✓ Submitted and saved — blank sheet ready for the next entry.";
   else{S.queue.push({code:i.code,target:i.target,loc:i.loc.id});
    S.justSubmitted="✓ Saved on this tablet — "+S.queue.length+" waiting. They send themselves the moment the network is back."}
   paintNet();
@@ -760,6 +804,18 @@ function wireSheet(){
   it[k]=it[k]||[];if(b.checked)it[k].push(b.value);else it[k]=it[k].filter(x=>x!==b.value);refresh()});
  document.querySelectorAll("#sheetHost input[data-ck]").forEach(b=>b.onchange=()=>{sh.ck[b.dataset.ck]=b.checked;refresh()});
  document.querySelectorAll("#sheetHost button[data-br]").forEach(b=>b.onclick=e=>{e.preventDefault();sh.broken[b.dataset.br]=!sh.broken[b.dataset.br];refresh()})}
+
+function saveSheet(inst,f,sh){
+ const rows=(sh.rows||[]).filter(function(r){return rowStarted(f,r)});
+ const payload=f.layout==="checklist"?[{checked:sh.ck,broken:sh.broken}]:(f.layout==="cards"?(sh.items||[]):rows);
+ payload.forEach(function(row){
+  POST("/entries",{form_code:inst.code,location:inst.loc.id,
+   station:FORMS[inst.code].scope==="station"?inst.target:"",
+   asset:FORMS[inst.code].scope==="asset"?inst.target:"",
+   period:FORMS[inst.code].sheet_period,
+   data:row,initials:row.initials||row.init||row.i1||null,
+   flagged:f.layout==="checklist"?0:(rowFlagged(f,row)?1:0),
+   corrective:row.corrective||null,device:"station:"+inst.loc.id+"/"+(inst.target||"-")})})}
 
 let fk=null;
 function refresh(){const a=document.activeElement;
@@ -865,21 +921,21 @@ function renderManager(){
    '<p>Anything you verify is signed in your name, so sign in once before you start.</p>'+
    '<div style="display:grid;gap:9px;max-width:330px;margin:0 auto">'+
     '<input class="inp" id="mgMail" type="email" placeholder="work email" style="width:100%">'+
-    '<input class="inp" id="mgPin" type="password" inputmode="numeric" maxlength="4" placeholder="4-digit PIN" style="width:100%"></div>'+
+    '<input class="inp" id="mgPin" type="password" placeholder="password" style="width:100%"></div>'+
    '<p class="hint" id="mgMsg" style="min-height:16px">&nbsp;</p>'+
-   '<button class="btn sv" id="mgGo">Sign in</button>'+
-   '<p class="hint" style="margin-top:15px;line-height:1.7">Demo logins · any 4-digit PIN<br>'+
-   '<b>'+ADMIN+'</b> — all locations<br>'+
-   '<b>khv.manager@compass-usa.com</b> — Kahlert only</p></div>';
-  const go=()=>{const em=(document.getElementById("mgMail").value||"").trim(),
-    pn=(document.getElementById("mgPin").value||"").trim(),msg=document.getElementById("mgMsg");
-   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){msg.textContent="Enter your work email.";msg.style.color="var(--crim)";return}
-   if(!/^\d{4}$/.test(pn)){msg.textContent="PIN must be 4 digits.";msg.style.color="var(--crim)";return}
-   S.mgr={email:em.toLowerCase()};S.scopedFor=null;renderManager()};
+   '<button class="btn sv" id="mgGo">Sign in</button></div>';
+  const go=async function(){const em=(document.getElementById("mgMail").value||"").trim(),
+    pw=document.getElementById("mgPin").value||"",msg=document.getElementById("mgMsg");
+   msg.style.color="var(--mut)";msg.textContent="Signing in\u2026";
+   const r=await POST("/login",{email:em,password:pw});
+   if(!r.ok){msg.textContent=(r.error==="network"?"No connection.":r.error);msg.style.color="var(--crim)";return}
+   const me=await API("/me");
+   if(!me.ok){msg.textContent="Signed in, but could not load your account.";msg.style.color="var(--crim)";return}
+   S.mgr={email:me.email,name:me.name,role:me.role,locations:me.locations||[]};S.scopedFor=null;renderManager()};
   document.getElementById("mgGo").onclick=go;
   document.getElementById("mgPin").onkeydown=e=>{if(e.key==="Enter")go()};
   return}
- const allowed=MGRMAP[S.mgr.email]||[];
+ const allowed=S.mgr.locations||[];
  if(!allowed.length){
   [kpiEl,filEl,signEl,barEl].forEach(e=>e.style.display="none");
   wrapEl.style.border="0";wrapEl.style.background="transparent";
@@ -948,7 +1004,33 @@ function renderManager(){
  const sb=document.getElementById("signBox");
  sb.style.cssText="background:none;border:0;padding:0;margin-top:20px;text-align:right";
  sb.innerHTML='<button class="btn" id="mgOut">Sign out</button>';
- document.getElementById("mgOut").onclick=()=>{S.mgr=null;S.review=null;S.scopedFor=null;renderManager()}}
+ document.getElementById("mgOut").onclick=async function(){await POST("/logout");S.mgr=null;S.review=null;S.scopedFor=null;renderManager()}}
+
+/* ============ SETUP (one-time password link) ============ */
+function renderSetup(token){
+ const o=document.getElementById("setupOverlay");
+ o.style.display="";
+ o.innerHTML='<div class="gate" style="margin-top:60px"><h3>Set your password</h3>'+
+  '<p>Choose a password for your U Dining Logs account. At least 8 characters.</p>'+
+  '<div style="display:grid;gap:9px;max-width:330px;margin:0 auto">'+
+   '<input class="inp" id="suA" type="password" placeholder="new password" style="width:100%">'+
+   '<input class="inp" id="suB" type="password" placeholder="repeat password" style="width:100%"></div>'+
+  '<p class="hint" id="suMsg" style="min-height:16px">&nbsp;</p>'+
+  '<button class="btn sv" id="suGo">Save password</button></div>';
+ const run=async function(){
+  const a=document.getElementById("suA").value||"",b=document.getElementById("suB").value||"",m=document.getElementById("suMsg");
+  if(a.length<8){m.textContent="At least 8 characters.";m.style.color="var(--crim)";return}
+  if(a!==b){m.textContent="The two passwords do not match.";m.style.color="var(--crim)";return}
+  m.style.color="var(--mut)";m.textContent="Saving…";
+  const r=await POST("/setup",{token:token,password:a});
+  if(!r.ok){m.textContent=r.error;m.style.color="var(--crim)";return}
+  history.replaceState(null,"",location.pathname);
+  o.style.display="none";o.innerHTML="";
+  const me=await API("/me");
+  if(me.ok){S.mgr={email:me.email,name:me.name,role:me.role,locations:me.locations||[]};S.scopedFor=null}
+  go("manager")};
+ document.getElementById("suGo").onclick=run;
+ document.getElementById("suB").onkeydown=function(e){if(e.key==="Enter")run()}}
 
 /* ============ BOOT ============ */
 function tick(){const d=new Date(),el=document.getElementById("clock");if(!el)return;
@@ -959,9 +1041,37 @@ function tick(){const d=new Date(),el=document.getElementById("clock");if(!el)re
  el.textContent=day+" "+dd+" · "+h+":"+m+" "+ap}
 tick();setInterval(tick,30000);
 function renderAll(){renderStation();if(S.view==="manager")renderManager()}
-const h0=location.hash.slice(1);
+
+async function boot(){
+ // real locations, stations and equipment from the database
+ const cfg=await API("/config");
+ if(cfg.ok&&cfg.locations&&cfg.locations.length){
+  LOCS.length=0;
+  cfg.locations.forEach(function(l){
+   const assets={cold_unit:[],wash_station:[]};
+   (l.assets||[]).forEach(function(a){(assets[a.kind]=assets[a.kind]||[]).push(a.label)});
+   LOCS.push({id:l.id,name:l.name,unit:l.unit||"",programs:[],stations:l.stations||[],assets:assets,
+    therms:["T-1","T-2","T-3"],copies:{},chicken_stations:l.stations||[]})});
+  rebuildInstances();
+  locSel.innerHTML="";
+  LOCS.forEach(function(l){const o=document.createElement("option");o.value=l.id;o.textContent=l.name+" · "+l.unit;locSel.appendChild(o)});
+  if(!LOCS.some(function(l){return l.id===S.loc}))S.loc=LOCS[0].id;
+  locSel.value=S.loc;fillStations();
+  mgLoc.innerHTML='<option value="all">All locations ('+LOCS.length+')</option>'+LOCS.map(function(l){return'<option value="'+l.id+'">'+l.name+'</option>'}).join("");
+  fillMgSta()}
+
+ // already signed in?
+ const me=await API("/me");
+ if(me.ok){S.mgr={email:me.email,name:me.name,role:me.role,locations:me.locations||[]};S.scopedFor=null}
+
+ const token=new URLSearchParams(location.search).get("setup");
+ renderStation();
+ const h0=location.hash.slice(1);
+ if(views[h0]&&h0!=="station")go(h0);
+ if(token)renderSetup(token)}
+
 renderStation();
-if(views[h0]&&h0!=="station")go(h0);
+boot();
 </script>
 </body>
 </html>

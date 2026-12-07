@@ -1,7 +1,16 @@
 {
   "name": "u-dining-logs",
+  "main": "src/index.js",
   "compatibility_date": "2026-12-07",
   "assets": {
-    "directory": "./public"
-  }
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "u-dining-logs-db",
+      "database_id": "246986ec-0510-446d-8e0c-10c7c6b93ab0"
+    }
+  ]
 }

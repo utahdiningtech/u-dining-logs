@@ -1,0 +1,289 @@
+// U Dining Food Safety Logs — API worker
+// Static files are served from /public by the ASSETS binding; anything under
+// /api/ is handled here against D1.
+
+const JSON_H = { "Content-Type": "application/json" };
+const ok = (d, extra) => new Response(JSON.stringify(d ?? { ok: true }), { headers: { ...JSON_H, ...(extra || {}) } });
+const bad = (msg, code) => new Response(JSON.stringify({ error: msg }), { status: code || 400, headers: JSON_H });
+
+/* ---------- password hashing (PBKDF2, Web Crypto) ---------- */
+const enc = new TextEncoder();
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const randHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+
+async function hashPassword(password, salt) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: enc.encode(salt), iterations: 100000, hash: "SHA-256" },
+    key,
+    256
+  );
+  return hex(bits);
+}
+// constant-time-ish compare
+function same(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+/* ---------- sessions ---------- */
+const COOKIE = "udl_session";
+
+function cookieFrom(req) {
+  const raw = req.headers.get("Cookie") || "";
+  for (const part of raw.split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === COOKIE) return v.join("=");
+  }
+  return null;
+}
+
+async function currentUser(req, env) {
+  const token = cookieFrom(req);
+  if (!token) return null;
+  const row = await env.DB.prepare(
+    `SELECT u.id, u.email, u.name, u.role
+       FROM sessions s JOIN users u ON u.id = s.user_id
+      WHERE s.token = ?1 AND s.expires_at > datetime('now') AND u.active = 1`
+  ).bind(token).first();
+  if (!row) return null;
+  const locs = await env.DB.prepare(`SELECT location_id FROM user_locations WHERE user_id = ?1`).bind(row.id).all();
+  row.locations = (locs.results || []).map((r) => r.location_id);
+  return row;
+}
+
+async function startSession(env, userId) {
+  const token = randHex(32);
+  await env.DB.prepare(
+    `INSERT INTO sessions (token, user_id, expires_at) VALUES (?1, ?2, datetime('now','+12 hours'))`
+  ).bind(token, userId).run();
+  return token;
+}
+
+const setCookie = (token) =>
+  `${COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=43200`;
+const clearCookie = () => `${COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`;
+
+/* ---------- period key: which sheet an entry belongs to ---------- */
+function periodKey(kind, now) {
+  const d = now || new Date();
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  if (kind === "month") return `${y}-${m}`;
+  if (kind === "week") {
+    const t = new Date(Date.UTC(y, d.getUTCMonth(), d.getUTCDate()));
+    t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); // back to Monday
+    return `${t.getUTCFullYear()}-W${String(t.getUTCMonth() + 1).padStart(2, "0")}${String(t.getUTCDate()).padStart(2, "0")}`;
+  }
+  return `${y}-${m}-${day}`;
+}
+
+/* ---------- routes ---------- */
+async function api(req, env, url) {
+  const p = url.pathname.replace(/^\/api/, "");
+  const method = req.method;
+  const body = method === "POST" || method === "PUT" ? await req.json().catch(() => ({})) : {};
+
+  /* --- one-time admin claim --- */
+  if (p === "/setup" && method === "POST") {
+    const { token, password } = body;
+    if (!token || !password || String(password).length < 8) return bad("A token and a password of at least 8 characters are required.");
+    const u = await env.DB.prepare(`SELECT id FROM users WHERE setup_token = ?1 AND setup_token IS NOT NULL`).bind(token).first();
+    if (!u) return bad("That setup link is not valid or has already been used.", 403);
+    const salt = randHex(16);
+    const hash = await hashPassword(password, salt);
+    await env.DB.prepare(
+      `UPDATE users SET pass_hash = ?1, pass_salt = ?2, setup_token = NULL WHERE id = ?3`
+    ).bind(hash, salt, u.id).run();
+    const s = await startSession(env, u.id);
+    return ok({ ok: true }, { "Set-Cookie": setCookie(s) });
+  }
+
+  /* --- auth --- */
+  if (p === "/login" && method === "POST") {
+    const email = String(body.email || "").trim().toLowerCase();
+    const u = await env.DB.prepare(
+      `SELECT id, pass_hash, pass_salt, setup_token FROM users WHERE lower(email) = ?1 AND active = 1`
+    ).bind(email).first();
+    if (!u || !u.pass_hash) return bad("Wrong email or password.", 401);
+    const hash = await hashPassword(String(body.password || ""), u.pass_salt);
+    if (!same(hash, u.pass_hash)) return bad("Wrong email or password.", 401);
+    const s = await startSession(env, u.id);
+    return ok({ ok: true }, { "Set-Cookie": setCookie(s) });
+  }
+
+  if (p === "/logout" && method === "POST") {
+    const t = cookieFrom(req);
+    if (t) await env.DB.prepare(`DELETE FROM sessions WHERE token = ?1`).bind(t).run();
+    return ok({ ok: true }, { "Set-Cookie": clearCookie() });
+  }
+
+  if (p === "/me") {
+    const u = await currentUser(req, env);
+    return u ? ok(u) : bad("Not signed in.", 401);
+  }
+
+  /* --- tablet: locations and their stations/assets, no keys sent to the client --- */
+  if (p === "/config") {
+    const [locs, stations, assets] = await Promise.all([
+      env.DB.prepare(`SELECT id, name, unit FROM locations WHERE active = 1 ORDER BY name`).all(),
+      env.DB.prepare(`SELECT location_id, name FROM stations ORDER BY id`).all(),
+      env.DB.prepare(`SELECT location_id, kind, label FROM assets ORDER BY id`).all(),
+    ]);
+    const out = (locs.results || []).map((l) => ({
+      ...l,
+      stations: (stations.results || []).filter((s) => s.location_id === l.id).map((s) => s.name),
+      assets: (assets.results || []).filter((a) => a.location_id === l.id).map((a) => ({ kind: a.kind, label: a.label })),
+    }));
+    return ok({ locations: out });
+  }
+
+  /* --- tablet unlock: key is checked here, never shipped to the browser --- */
+  if (p === "/unlock" && method === "POST") {
+    const row = await env.DB.prepare(`SELECT tablet_key FROM locations WHERE id = ?1 AND active = 1`).bind(body.location || "").first();
+    if (!row || !same(String(body.key || ""), row.tablet_key)) return bad("Wrong key.", 403);
+    return ok({ ok: true });
+  }
+
+  /* --- record an entry --- */
+  if (p === "/entries" && method === "POST") {
+    const { form_code, location, station = "", asset = "", period = "day", data, initials, flagged, corrective, device } = body;
+    if (!form_code || !location || !data) return bad("form_code, location and data are required.");
+    const key = periodKey(period);
+    const sheetId = `${form_code}|${location}|${station}|${asset}|${key}`;
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO sheets (id, form_code, location_id, station, asset, period_key)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6)`
+    ).bind(sheetId, form_code, location, station, asset, key).run();
+    const locked = await env.DB.prepare(`SELECT status FROM sheets WHERE id = ?1`).bind(sheetId).first();
+    if (locked && locked.status === "verified") return bad("That sheet is verified and locked.", 409);
+    await env.DB.prepare(
+      `INSERT INTO entries (sheet_id, data, initials, flagged, corrective, device)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6)`
+    ).bind(sheetId, JSON.stringify(data), initials || null, flagged ? 1 : 0, corrective || null, device || null).run();
+    return ok({ ok: true, sheet: sheetId });
+  }
+
+  /* --- everything below needs a signed-in user --- */
+  const user = await currentUser(req, env);
+  if (!user) return bad("Not signed in.", 401);
+  const scope = user.locations.length ? user.locations : ["__none__"];
+  const marks = scope.map((_, i) => `?${i + 1}`).join(",");
+
+  if (p === "/sheets") {
+    const rows = await env.DB.prepare(
+      `SELECT s.id, s.form_code, s.location_id, s.station, s.asset, s.period_key, s.status,
+              s.verified_by, s.verified_at,
+              COUNT(e.id) AS entries,
+              SUM(e.flagged) AS flagged,
+              SUM(CASE WHEN e.flagged = 1 AND (e.corrective IS NULL OR e.corrective = '') THEN 1 ELSE 0 END) AS blocked,
+              MAX(e.created_at) AS last_entry
+         FROM sheets s LEFT JOIN entries e ON e.sheet_id = s.id
+        WHERE s.location_id IN (${marks})
+        GROUP BY s.id
+        ORDER BY last_entry DESC NULLS LAST
+        LIMIT 500`
+    ).bind(...scope).all();
+    return ok({ sheets: rows.results || [] });
+  }
+
+  if (p.startsWith("/sheet/")) {
+    const id = decodeURIComponent(p.slice("/sheet/".length));
+    const sheet = await env.DB.prepare(`SELECT * FROM sheets WHERE id = ?1`).bind(id).first();
+    if (!sheet || !user.locations.includes(sheet.location_id)) return bad("Not found.", 404);
+    const rows = await env.DB.prepare(
+      `SELECT id, data, initials, flagged, corrective, device, created_at FROM entries WHERE sheet_id = ?1 ORDER BY created_at`
+    ).bind(id).all();
+    return ok({ sheet, entries: (rows.results || []).map((r) => ({ ...r, data: JSON.parse(r.data) })) });
+  }
+
+  if (p === "/verify" && method === "POST") {
+    const sheet = await env.DB.prepare(`SELECT * FROM sheets WHERE id = ?1`).bind(body.sheet || "").first();
+    if (!sheet || !user.locations.includes(sheet.location_id)) return bad("Not found.", 404);
+    if (sheet.status === "verified") return bad("Already verified.", 409);
+    await env.DB.prepare(
+      `UPDATE sheets SET status = 'verified', verified_by = ?1, verified_at = datetime('now') WHERE id = ?2`
+    ).bind(user.email, sheet.id).run();
+    return ok({ ok: true });
+  }
+
+  /* --- admin only --- */
+  if (p.startsWith("/admin")) {
+    if (user.role !== "admin") return bad("Admins only.", 403);
+
+    if (p === "/admin/users" && method === "GET") {
+      const users = await env.DB.prepare(
+        `SELECT id, email, name, role, active, (pass_hash IS NOT NULL) AS has_password, setup_token
+           FROM users ORDER BY role, name`
+      ).all();
+      const links = await env.DB.prepare(`SELECT user_id, location_id FROM user_locations`).all();
+      return ok({
+        users: (users.results || []).map((u) => ({
+          ...u,
+          locations: (links.results || []).filter((l) => l.user_id === u.id).map((l) => l.location_id),
+        })),
+      });
+    }
+
+    if (p === "/admin/users" && method === "POST") {
+      const email = String(body.email || "").trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad("A valid email is required.");
+      const exists = await env.DB.prepare(`SELECT id FROM users WHERE lower(email) = ?1`).bind(email).first();
+      if (exists) return bad("That email already has an account.", 409);
+      const id = "u_" + randHex(8);
+      const token = randHex(16);
+      await env.DB.prepare(
+        `INSERT INTO users (id, email, name, role, setup_token) VALUES (?1, ?2, ?3, 'manager', ?4)`
+      ).bind(id, email, String(body.name || email.split("@")[0]), token).run();
+      for (const loc of body.locations || []) {
+        await env.DB.prepare(`INSERT OR IGNORE INTO user_locations (user_id, location_id) VALUES (?1, ?2)`).bind(id, loc).run();
+      }
+      return ok({ id, setup_token: token });
+    }
+
+    if (p.startsWith("/admin/users/") && method === "POST") {
+      const id = p.slice("/admin/users/".length);
+      if (body.locations) {
+        await env.DB.prepare(`DELETE FROM user_locations WHERE user_id = ?1`).bind(id).run();
+        for (const loc of body.locations) {
+          await env.DB.prepare(`INSERT OR IGNORE INTO user_locations (user_id, location_id) VALUES (?1, ?2)`).bind(id, loc).run();
+        }
+      }
+      if (body.reset) {
+        const token = randHex(16);
+        await env.DB.prepare(`UPDATE users SET pass_hash = NULL, pass_salt = NULL, setup_token = ?1 WHERE id = ?2`).bind(token, id).run();
+        await env.DB.prepare(`DELETE FROM sessions WHERE user_id = ?1`).bind(id).run();
+        return ok({ setup_token: token });
+      }
+      if (body.active != null) {
+        await env.DB.prepare(`UPDATE users SET active = ?1 WHERE id = ?2`).bind(body.active ? 1 : 0, id).run();
+        if (!body.active) await env.DB.prepare(`DELETE FROM sessions WHERE user_id = ?1`).bind(id).run();
+      }
+      return ok({ ok: true });
+    }
+
+    if (p === "/admin/locations" && method === "GET") {
+      const rows = await env.DB.prepare(`SELECT id, name, unit, tablet_key, active FROM locations ORDER BY name`).all();
+      return ok({ locations: rows.results || [] });
+    }
+  }
+
+  return bad("No such endpoint.", 404);
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (url.pathname.startsWith("/api/")) {
+      try {
+        return await api(req, env, url);
+      } catch (e) {
+        return bad("Server error: " + (e && e.message ? e.message : String(e)), 500);
+      }
+    }
+    return env.ASSETS.fetch(req);
+  },
+};
