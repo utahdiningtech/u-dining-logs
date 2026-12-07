@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>U Dining Food Safety Logs — Working Demo</title>
+<meta name="claude:search" content="An interactive demo of a digital food-safety logging app for university dining kitchens, replacing paper QAF log forms. Fifteen forms are defined as data and drawn by one engine, scoped per location, per station, per cooler or per delivery trip. A station tablet view lets staff fill temperature, sanitizer, holding, production and checklist logs with out-of-range readings flagged and a corrective action forced before submit. A manager dashboard rolls up what is overdue by each form's own cadence.">
+<style>
+/* Design plan: operational kitchen tool. Compass-form teal + crimson alerts.
+   Large touch targets, heavy contrast, condensed data type. Light-first, dark supported. */
+:root{--ink:#10232a;--mut:#5a7079;--teal:#1b5468;--teal-d:#123b47;--teal-l:#e4eef1;
+--bg:#eceff0;--card:#fff;--line:#ccd8db;--line-s:#e5ecee;--crim:#a6192e;--crim-l:#fcecee;
+--amb:#9a5b00;--amb-l:#fdf1dd;--grn:#1c6b47;--grn-l:#e6f3ec;--vio:#4a3a8c;--vio-l:#ecebf8;--rad:10px;
+--f:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root{--ink:#e9f1f3;--mut:#90a7b0;--teal:#2d7e99;--teal-d:#0d2b35;--teal-l:#14323c;
+--bg:#0b1a20;--card:#122931;--line:#28454f;--line-s:#1b3a44;--crim:#ff7a8a;--crim-l:#3a1419;--amb:#e0a040;--amb-l:#3a2a10;--grn:#4fc08a;--grn-l:#103326;--vio:#a9a0ee;--vio-l:#201d3d}}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:var(--f);background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
+button,input,select{font-family:inherit;font-size:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--teal-d);color:#fff;padding:0 16px;position:sticky;top:0;z-index:30}
+.top-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:14px;height:56px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.brand .m{width:26px;height:26px;border-radius:6px;background:#fff;color:var(--teal-d);display:grid;place-items:center;font-size:13px;font-weight:800}
+.brand small{display:block;font-weight:500;font-size:11px;opacity:.65;letter-spacing:.04em;text-transform:uppercase}
+.tabs{display:flex;gap:2px;margin-left:auto;background:rgba(255,255,255,.1);padding:3px;border-radius:9px}
+.tabs button{background:none;border:0;color:#cfe2e8;padding:7px 13px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{background:#fff;color:var(--teal-d)}
+.lang{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:7px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer}
+.clock{font-size:11px;opacity:.7;white-space:nowrap}
+.demo-strip{background:var(--amb-l);color:var(--amb);border-bottom:1px solid var(--line);font-size:12px;padding:7px 16px;text-align:center;font-weight:600}
+.wrap{max-width:1240px;margin:0 auto;padding:18px 16px 70px}
+@media(max-width:700px){.tabs button{padding:7px 9px;font-size:12px}.brand small,.clock{display:none}}
+</style>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand"><span class="m">U</span><span>U Dining Logs<small>Chartwells · Food Safety</small></span></div>
+    <span class="clock" id="clock"></span>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="t-station" aria-selected="true">Station tablet</button>
+      <button role="tab" id="t-manager" aria-selected="false">Dashboard</button>
+      <button role="tab" id="t-admin" aria-selected="false">Managers</button>
+    </nav>
+    <button class="lang" id="langBtn">Español</button>
+  </div>
+</header>
+<div class="demo-strip">Demo — sample data. 15 forms, each one a JSON definition drawn by a single engine. Scope and cadence come from the definition.</div>
+
+<div class="wrap">
+
+<style>
+.view{display:none}.view.on{display:block}
+.bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:14px}
+.sel{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:9px 12px;font-size:14px;font-weight:600;max-width:100%}
+.net{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 13px;cursor:pointer}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--grn)}
+.net.off{background:var(--amb-l);color:var(--amb);border-color:var(--amb)}.net.off .dot{background:var(--amb)}
+h2.sec{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin:22px 0 10px;font-weight:700;display:flex;align-items:center;gap:8px}
+h2.sec span{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px;opacity:.8}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(262px,1fr));gap:11px}
+.lcard{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:13px;text-align:left;cursor:pointer;display:block;width:100%;position:relative;border-left:4px solid var(--line)}
+.lcard:hover{border-color:var(--teal);border-left-color:var(--teal)}
+.lcard.ov{border-left-color:var(--crim)}.lcard.soon{border-left-color:var(--amb)}.lcard.okl{border-left-color:var(--grn)}
+.lcard .code{font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--mut)}
+.lcard .nm{font-size:15px;font-weight:700;margin:3px 0 3px;line-height:1.25;padding-right:76px}
+.lcard .sub{font-size:12px;color:var(--mut);line-height:1.4}
+.pill{display:inline-flex;align-items:center;font-size:10.5px;font-weight:800;padding:4px 8px;border-radius:999px;letter-spacing:.02em;white-space:nowrap}
+.p-ov{background:var(--crim-l);color:var(--crim)}.p-soon{background:var(--amb-l);color:var(--amb)}
+.p-ok{background:var(--grn-l);color:var(--grn)}.p-ev{background:var(--vio-l);color:var(--vio)}
+.p-sign{background:var(--teal-l);color:var(--teal)}
+.p-un{background:var(--line-s);color:var(--mut)}
+.lcard .pill{position:absolute;top:12px;right:12px}
+.loc-logs{opacity:.92}
+</style>
+
+<style>
+.gate{max-width:530px;margin:26px auto;background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:22px;text-align:center}
+.gate h3{margin:0 0 4px;font-size:19px}
+.gate p{margin:0 0 16px;font-size:13px;color:var(--mut)}
+.gloc{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:9px}
+.gloc button{background:var(--bg);border:1px solid var(--line);border-radius:var(--rad);padding:15px 10px;font-size:14px;font-weight:700;cursor:pointer;line-height:1.3}
+.gloc button:hover{border-color:var(--teal);color:var(--teal)}
+.gloc button small{display:block;font-weight:600;color:var(--mut);font-size:11.5px;margin-top:3px}
+.pinbox{font-size:30px;letter-spacing:13px;font-weight:800;height:44px;margin:4px 0 14px;font-variant-numeric:tabular-nums;color:var(--teal)}
+.pinbox.err{color:var(--crim);animation:sh .3s}
+@keyframes sh{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:270px;margin:0 auto}
+.keys button{background:var(--bg);border:1px solid var(--line);border-radius:var(--rad);padding:15px 0;font-size:20px;font-weight:700;cursor:pointer}
+.keys button:active{background:var(--teal-l)}
+.gate .hint{margin-top:14px;font-size:12px;color:var(--mut)}
+.locked-bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:var(--teal-l);border:1px solid var(--teal);color:var(--teal);border-radius:var(--rad);padding:9px 12px;font-size:13px;font-weight:700;margin-bottom:12px}
+.locked-bar button{margin-left:auto;background:var(--card);border:1px solid var(--teal);color:var(--teal);border-radius:7px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer}
+.sh-foot .msg.ok{color:var(--grn)}
+.unitTag{display:inline-flex;align-items:center;gap:9px;background:var(--teal-l);border:1px solid var(--teal);color:var(--teal);border-radius:var(--rad);padding:9px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.unitTag button{background:var(--card);border:1px solid var(--teal);color:var(--teal);border-radius:7px;padding:5px 9px;font-size:11.5px;font-weight:700;cursor:pointer}
+.sellab{display:inline-flex;align-items:center;gap:7px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:700}
+.flash{background:var(--grn-l);border:1px solid var(--grn);color:var(--grn);border-radius:var(--rad);padding:11px 13px;font-size:13.5px;font-weight:700;margin-bottom:12px}
+</style>
+
+<!-- ============ STATION ============ -->
+<section class="view on" id="v-station">
+  <div id="gate"></div>
+  <div id="stationBody" style="display:none">
+  <div class="bar">
+    <select class="sel" id="locSel" style="display:none"></select>
+    <span class="unitTag" id="lockBar"></span>
+    <label class="sellab" style="display:none">Station <select class="sel" id="staSel"></select></label>
+    <div class="net" id="netBtn"><span class="dot"></span><span id="netTxt">Online · synced</span></div>
+  </div>
+  <div id="flash"></div>
+  <div id="stationHome">
+    <h2 class="sec">This station <span id="staCount"></span></h2>
+    <div class="grid" id="staGrid"></div>
+    <h2 class="sec">Location logs <span>— shared across the whole unit</span></h2>
+    <div class="grid loc-logs" id="locGrid"></div>
+  </div>
+  <div id="sheetHost"></div>
+  </div>
+</section>
+
+<style>
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);overflow:hidden}
+.sh-top{background:var(--teal);color:#fff;padding:14px 16px;display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.sh-top .code{font-size:11px;font-weight:800;letter-spacing:.07em;opacity:.75}
+.sh-top h3{margin:2px 0 0;font-size:19px;line-height:1.2;letter-spacing:-.01em}
+.sh-acts{margin-left:auto;display:flex;gap:7px;flex-wrap:wrap}
+.btn{border:0;border-radius:8px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer;background:var(--teal-l);color:var(--teal)}
+.btn.gh{background:rgba(255,255,255,.14);color:#fff}
+.btn.pri{background:#fff;color:var(--teal-d)}
+.btn.sv{background:var(--grn);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));border-bottom:1px solid var(--line)}
+.meta div{padding:9px 13px;border-right:1px solid var(--line-s)}
+.meta span{display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:700}
+.meta b{font-size:14px;font-weight:700}
+.cad{padding:9px 13px;background:var(--teal-l);border-bottom:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--teal);display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.therm{background:var(--line-s);border-bottom:1px solid var(--line);padding:10px 13px}
+.therm h4{margin:0 0 6px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.therm b{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:5px 10px;font-size:13px;margin-right:6px;display:inline-block}
+.note{padding:10px 13px;background:var(--crim-l);color:var(--crim);font-size:13px;font-weight:700;border-bottom:1px solid var(--line)}
+.tblwrap{overflow-x:auto}
+table.log{border-collapse:collapse;width:100%;min-width:620px}
+table.log th{background:var(--line-s);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);padding:9px 8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:bottom}
+table.log td{border-bottom:1px solid var(--line-s);padding:3px 5px}
+table.log tr:nth-child(even) td{background:rgba(0,0,0,.015)}
+.cell{width:100%;border:1px solid transparent;background:transparent;border-radius:6px;padding:9px 7px;font-size:14px;font-weight:600;min-height:40px}
+.cell:focus{outline:0;border-color:var(--teal);background:var(--card)}
+.cell.num{text-align:center;font-variant-numeric:tabular-nums}
+.cell.bad{background:var(--crim-l);border-color:var(--crim);color:var(--crim)}
+.cell.good{color:var(--grn)}
+td.req .cell{border-color:var(--crim);background:var(--crim-l)}
+.ampm{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-left:3px}
+.ampm button{border:0;background:transparent;padding:7px 6px;font-size:11px;font-weight:800;color:var(--mut);cursor:pointer}
+.ampm button[aria-pressed=true]{background:var(--teal);color:#fff}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;color:var(--mut);white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.chip.warn[aria-pressed=true]{background:var(--crim);border-color:var(--crim)}
+.chip.ok[aria-pressed=true]{background:var(--grn);border-color:var(--grn)}
+.rowflag{font-size:10.5px;font-weight:800;color:var(--crim);white-space:nowrap;margin-top:3px}
+.sh-foot{padding:12px 13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);background:var(--line-s)}
+.sh-foot .msg{font-size:13px;font-weight:700;color:var(--mut)}
+.sh-foot .msg.bad{color:var(--crim)}
+.card-item{border:1px solid var(--line);border-radius:var(--rad);margin:12px 13px;overflow:hidden}
+.card-item h5{margin:0;background:var(--line-s);padding:9px 12px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.leg{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px;padding:12px}
+.leg label{display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:700;margin-bottom:4px}
+.boxg{display:flex;flex-direction:column;gap:4px}
+.boxg label{display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;margin:0}
+.boxg input{width:19px;height:19px;accent-color:var(--teal);margin:0;flex:none}
+.inp{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:10px 12px;font-size:14px;font-weight:600;min-width:140px}
+/* checklist layout */
+.ckgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:0}
+.ckcol{border-right:1px solid var(--line-s);padding:12px 14px}
+.ckcol h6{margin:0 0 9px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);font-weight:800}
+.ckrow{display:flex;gap:9px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line-s);font-size:13.5px;font-weight:600;cursor:pointer}
+.ckrow input{width:21px;height:21px;accent-color:var(--grn);flex:none;margin:0}
+.ckrow.bad{color:var(--crim)}
+.ckrow button{margin-left:auto;border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:11px;font-weight:800;padding:4px 8px;color:var(--mut);cursor:pointer}
+.ckrow button[aria-pressed=true]{background:var(--crim);border-color:var(--crim);color:#fff}
+/* signoff rows */
+.signrows{padding:12px 13px;border-top:1px solid var(--line)}
+.signrows h6{margin:0 0 8px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.srow{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:7px;font-size:13px;font-weight:700}
+.srow label{min-width:190px;color:var(--mut);font-weight:600}
+</style>
+
+<style>
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:10px;margin-bottom:16px}
+.kpi div{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:12px 13px;border-top:3px solid var(--line)}
+.kpi b{display:block;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}
+.kpi span{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);font-weight:700}
+.kpi .cr{border-top-color:var(--crim)}.kpi .cr b{color:var(--crim)}
+.kpi .am{border-top-color:var(--amb)}.kpi .am b{color:var(--amb)}
+.kpi .gr{border-top-color:var(--grn)}.kpi .gr b{color:var(--grn)}
+.kpi .tl{border-top-color:var(--teal)}.kpi .tl b{color:var(--teal)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.mgwrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:var(--rad)}
+table.mg{width:100%;border-collapse:collapse;min-width:760px}
+table.mg th{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);text-align:left;padding:10px 12px;background:var(--line-s);border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0}
+table.mg td{padding:10px 12px;border-bottom:1px solid var(--line-s);font-size:13.5px;vertical-align:top}
+table.mg td.l{font-weight:700}
+table.mg td small{display:block;color:var(--mut);font-size:11.5px;font-weight:600;margin-top:2px}
+table.mg tr:last-child td{border-bottom:0}
+tr.grp td{background:var(--teal-l);font-weight:800;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--teal)}
+.signbox{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:15px;margin-top:16px}
+.signbox h3{margin:0 0 3px;font-size:16px}
+.signbox p{margin:0 0 12px;font-size:13px;color:var(--mut)}
+.signed{background:var(--grn-l);border:1px solid var(--grn);color:var(--grn);border-radius:8px;padding:11px 13px;font-size:13px;font-weight:700;margin-top:10px}
+</style>
+
+<!-- ============ DASHBOARD ============ -->
+<section class="view" id="v-manager">
+  <div class="bar"><select class="sel" id="mgLoc"></select><select class="sel" id="mgSta"></select></div>
+  <div class="kpi" id="mgKpi"></div>
+  <div class="filters" id="mgFilters"></div>
+  <div class="mgwrap"><table class="mg" id="mgTable"></table></div>
+  <div class="signbox" id="signBox"></div>
+</section>
+
+<style>
+.fwrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:var(--rad)}
+table.fm{width:100%;border-collapse:collapse;min-width:820px}
+table.fm th{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);text-align:left;padding:10px 12px;background:var(--line-s);border-bottom:1px solid var(--line);white-space:nowrap}
+table.fm td{padding:10px 12px;border-bottom:1px solid var(--line-s);font-size:13.5px}
+table.fm tr:last-child td{border-bottom:0}
+.tag{display:inline-block;font-size:10px;font-weight:800;padding:3px 7px;border-radius:5px;letter-spacing:.03em;text-transform:uppercase}
+.t-loc{background:var(--teal-l);color:var(--teal)}.t-sta{background:var(--vio-l);color:var(--vio)}
+.t-ast{background:var(--grn-l);color:var(--grn)}.t-trip{background:var(--amb-l);color:var(--amb)}
+.t-local{background:var(--crim-l);color:var(--crim)}
+.linkb{background:none;border:0;color:var(--teal);font-weight:800;font-size:12.5px;cursor:pointer;padding:0;text-decoration:underline}
+</style>
+
+<style>
+.paper{background:#fff;color:#15242a;max-width:900px;margin:0 auto;padding:24px;border:1px solid var(--line);border-radius:4px;box-shadow:0 2px 14px rgba(0,0,0,.07)}
+.ptop{display:flex;border:1px solid #333}
+.ptop div{flex:1;border-right:1px solid #333;padding:6px 8px;min-height:46px}
+.ptop div:last-child{border-right:0}
+.ptop b{display:block;font-size:11.5px;font-weight:700}
+.ptop i{display:block;font-size:9.5px;color:#667;font-style:italic}
+.ptop em{display:block;font-size:12.5px;font-style:normal;font-weight:700;margin-top:3px}
+.ptitle{text-align:center;margin:14px 0 12px}
+.ptitle h3{margin:0;font-size:24px;letter-spacing:-.01em;color:#1b5468;font-weight:800}
+.ptitle span{font-size:11.5px;color:#667;letter-spacing:.04em;text-transform:uppercase}
+.pt{width:100%;border-collapse:collapse;font-size:10.5px}
+.pt th{border:1px solid #333;background:#f2f4f4;padding:5px 4px;font-size:9.5px;text-transform:uppercase}
+.pt td{border:1px solid #333;padding:4px;height:21px}
+.pt td.c{text-align:center}
+.pfoot{display:flex;justify-content:space-between;font-size:9px;color:#778;margin-top:8px}
+</style>
+
+<!-- ============ MANAGERS ============ -->
+<section class="view" id="v-admin">
+  <h2 class="sec">Manager access <span>— tick a location to let that manager see its submitted forms</span></h2>
+  <div class="fwrap"><table class="fm" id="admTable"></table></div>
+  <div class="bar" style="margin-top:12px"><input class="inp" id="newMgr" type="email" placeholder="add manager email" style="min-width:270px"><button class="btn" id="addMgr">Add manager</button></div>
+</section>
+
+</div>
+
+<script>
+/* ============ 15 FORM DEFINITIONS ============ */
+const T=(en,es)=>({en,es});
+const FORMS={
+"QAF-02":{code:"QAF-02",src:"compass",title:T("Food Receiving Log","Registro de Recepción de Alimentos"),
+ scope:"location",sheet_period:"week",entry_cadence:{type:"event",label:T("On every delivery","En cada entrega")},layout:"rows",thermometers:3,signoff:"manager",
+ columns:[{key:"date",type:"date",label:T("Date","Fecha")},{key:"time",type:"time_ampm",label:T("Time","Hora")},
+  {key:"vendor",type:"text",label:T("Vendor","Vendedor")},{key:"product",type:"text",label:T("Product name","Nombre del producto")},
+  {key:"temp",type:"temp_f",label:T("Temp","Temp"),max:41,on_fail:"require_action"},
+  {key:"exp",type:"date",label:T("Exp. date","Vencimiento")},
+  {key:"action",type:"choice",label:T("Action","Acción"),options:[{v:"accepted",...T("Accepted","Aceptado"),tone:"ok"},{v:"rejected",...T("Rejected","Rechazado"),tone:"warn"}]},
+  {key:"initials",type:"initials",label:T("Initials","Iniciales")}]},
+
+"QAF-02A":{code:"QAF-02A",src:"compass",title:T("Receiving Log — Allergen Programs","Registro de Recepción — Programas de Alérgenos"),
+ note:T("For kitchens running Avoiding Gluten? and Oasis.","Para cocinas con los programas Avoiding Gluten? y Oasis."),
+ scope:"location",sheet_period:"week",entry_cadence:{type:"event",label:T("On every delivery","En cada entrega")},layout:"rows",thermometers:3,signoff:"manager",
+ requires_program:["avoiding_gluten","oasis"],
+ columns:[{key:"date",type:"date",label:T("Date","Fecha")},{key:"time",type:"time_ampm",label:T("Time","Hora")},
+  {key:"vendor",type:"text",label:T("Vendor","Vendedor")},{key:"product",type:"text",label:T("Product","Producto")},
+  {key:"temp",type:"temp_f",label:T("Temp","Temp"),max:41,on_fail:"require_action"},
+  {key:"exp",type:"date",label:T("Exp. date","Vencimiento")},
+  {key:"label_match",type:"choice",label:T("Label match?","¿Coincide la etiqueta?"),options:[{v:"yes",...T("Yes","Sí"),tone:"ok"},{v:"no",...T("No","No"),tone:"warn"}],fail_when:"no",on_fail:"require_action"},
+  {key:"action",type:"choice",label:T("Action","Acción"),options:[{v:"accepted",...T("Accepted","Aceptado"),tone:"ok"},{v:"rejected",...T("Rejected","Rechazado"),tone:"warn"}]},
+  {key:"initials",type:"initials",label:T("Initials","Iniciales")}]},
+
+"QAF-03":{code:"QAF-03",src:"compass",title:T("Daily TCS Food Holding Log","Registro Diario de Mantenimiento de Alimentos TCS"),
+ scope:"station",sheet_period:"day",entry_cadence:{type:"interval",hours:2,label:T("Every 2 hours","Cada 2 horas")},layout:"slots",thermometers:3,signoff:"manager",
+ slots:["7:30 am","9:30 am","11:30 am","1:30 pm","3:30 pm","5:30 pm"],
+ slot_field:{key:"temp",type:"temp_f",label:T("Internal temperature","Temperatura interna"),danger_between:[40,140],on_fail:"require_action"},
+ rule_note:T("Hot held at or above 140°F · cold held at or below 40°F — confirm the hot threshold with QA","Caliente a 140°F o más · frío a 40°F o menos"),
+ columns:[{key:"product",type:"text",label:T("Product","Producto")},{key:"station_unit",type:"text",label:T("Station / unit","Estación / Unidad")}],
+ trailing:[{key:"initials",type:"initials",label:T("Initials","Iniciales")},
+  {key:"corrective",type:"choice",label:T("Corrective action","Acción correctiva"),options:[{v:"chilled",...T("Chilled","Enfriado")},{v:"reheated",...T("Reheated","Recalentado")},{v:"discarded",...T("Discarded","Descartado"),tone:"warn"}]}]},
+
+"QAF-04":{code:"QAF-04",src:"compass",title:T("Cold Storage Temperature Log","Registro de Temperatura de Almacenamiento Frío"),
+ scope:"asset",asset_type:"cold_unit",asset_label:T("Refrigerator / Freezer ID","ID de refrigerador / congelador"),
+ sheet_period:"month",entry_cadence:{type:"perday",times:3,label:T("3 checks a day","3 revisiones al día")},layout:"rows",groups:3,signoff:"manager",
+ columns:[{key:"date",type:"date",label:T("Date","Fecha")},{key:"time",type:"time_ampm",label:T("Time","Hora"),grouped:true},
+  {key:"temp",type:"temp_f",label:T("Temp","Temp"),max:41,on_fail:"require_action",grouped:true},
+  {key:"init",type:"initials",label:T("Init.","Inic."),grouped:true}],
+ corrective:{key:"corrective",type:"text",label:T("Corrective action","Acción correctiva")}},
+
+"QAF-05":{code:"QAF-05",src:"compass",title:T("TCS Food Cooking and Cooling Log","Registro de Cocción y Enfriamiento TCS"),
+ scope:"location",sheet_period:"day",entry_cadence:{type:"event",label:T("Each cooling batch during the day","Cada lote de enfriamiento del día")},layout:"rows",thermometers:3,signoff:"manager",
+ note:T("Cooling starts at 135°F. 2 hours ≤70°F. 6 total hours ≤41°F. Internal temps only.","El enfriamiento comienza a 135°F. 2 horas ≤70°F. 6 horas ≤41°F."),
+ columns:[{key:"product",type:"text",label:T("Product","Producto")},
+  {key:"cook_time",type:"time_ampm",label:T("Final cook time","Hora final de cocción")},
+  {key:"cook_temp",type:"temp_f",label:T("Cook temp","Temp. cocción"),min:165,on_fail:"require_action"},
+  {key:"i1",type:"initials",label:T("Init.","Inic.")},
+  {key:"cool_start",type:"time_ampm",label:T("Cooling started","Enfriamiento empezó")},
+  {key:"t2_time",type:"time_ampm",label:T("Time @ 2 hr","Hora a las 2 h")},
+  {key:"t2_temp",type:"temp_f",label:T("Temp @ 2 hr","Temp a las 2 h"),max:70,on_fail:"require_action"},
+  {key:"i2",type:"initials",label:T("Init.","Inic.")},
+  {key:"t6_time",type:"time_ampm",label:T("Time @ 6 hr","Hora a las 6 h")},
+  {key:"t6_temp",type:"temp_f",label:T("Temp @ 6 hr","Temp a las 6 h"),max:41,on_fail:"require_action"},
+  {key:"i3",type:"initials",label:T("Init.","Inic.")}],
+ corrective:{key:"corrective",type:"text",label:T("Corrective action","Acción correctiva")}},
+
+"QAF-10":{code:"QAF-10",src:"compass",title:T("Sanitization Log","Registro de Saneamiento"),
+ note:T("One log required in each station.","Se requiere un registro en cada estación."),
+ scope:"station",sheet_period:"month",entry_cadence:{type:"interval",hours:2,label:T("Every 2 hours","Cada 2 horas")},layout:"rows",signoff:"manager",
+ columns:[{key:"date",type:"date",label:T("Date","Fecha")},{key:"time",type:"time_ampm",label:T("Time","Hora")},
+  {key:"ppm",type:"number",label:T("Sanitizer PPM","PPM de desinfectante"),target:400,band:[200,400],on_fail:"require_action",suffix:"ppm"},
+  {key:"initials",type:"initials",label:T("Initials","Iniciales")}],
+ rule_note:T("Target 400 ppm — above or below the band both fail. Confirm the band with QA.","Objetivo 400 ppm — por encima o por debajo falla."),
+ corrective:{key:"corrective",type:"text",label:T("Corrective action","Acción correctiva")}},
+
+"QAF-11":{code:"QAF-11",src:"compass",title:T("Food Thermometer Calibration Log","Registro de Calibración del Termómetro"),
+ scope:"location",sheet_period:"month",entry_cadence:{type:"weekly",label:T("Once a week","Una vez por semana")},layout:"rows",signoff:"manager",
+ note:T("Ice container must read 32°F and the thermometer must match.","El recipiente con hielo debe marcar 32°F y el termómetro debe coincidir."),
+ columns:[{key:"date",type:"date",label:T("Date","Fecha")},{key:"therm_id",type:"text",label:T("Thermometer ID","ID de termómetro")},
+  {key:"slurry",type:"temp_f",label:T("Temp in ice slurry","Temp. en agua helada"),equals:32,on_fail:"require_action"},
+  {key:"initials",type:"initials",label:T("Initials","Iniciales")}],
+ corrective:{key:"corrective",type:"text",label:T("Corrective action — only when it's off","Acción correctiva — solo cuando no coincide")}},
+
+"QAF-22":{code:"QAF-22",src:"compass",title:T("Food Production Log","Registro de Producción de Alimentos"),
+ scope:"station",sheet_period:"day",entry_cadence:{type:"daily",label:T("Once a day, when they produce","Una vez al día, al producir")},layout:"rows",signoff:"manager",
+ columns:[{key:"item",type:"text",label:T("Menu item","Artículo de la carta")},{key:"recipe",type:"text",label:T("Recipe #","# de receta")},
+  {key:"pull",type:"date",label:T("Freezer pull date","Fecha de retiro del congelador")},
+  {key:"prepped",type:"number",label:T("Amount prepped","Cantidad preparada")},
+  {key:"portion",type:"text",label:T("Portion size","Tamaño de la porción")},
+  {key:"leftover",type:"number",label:T("Amount leftover","Cantidad sobrante")},
+  {key:"initials",type:"initials",label:T("Initials","Iniciales")}]},
+
+"QAF-27":{code:"QAF-27",src:"compass",title:T("Food Transportation Log","Registro de Transporte de Alimentos"),
+ scope:"trip",sheet_period:"day",entry_cadence:{type:"event",label:T("Per trip","Por viaje")},layout:"cards",thermometers:3,signoff:"manager",
+ header_fields:[{key:"dep_unit",label:T("Departing unit","Unidad dejando")},{key:"dep_att",label:T("Departing attendant","Asistente del dejando")},
+  {key:"rec_unit",label:T("Receiving unit","Unidad recepción")},{key:"rec_att",label:T("Receiving attendant","Asistente de recepción")}],
+ note:T("Do not transport if departure temperature is between 42°F and 134°F.","No transportar si la temperatura de salida está entre 42°F y 134°F."),
+ stages:[{key:"departure",label:T("Departure","Partida"),danger_between:[42,134],on_fail:"block_submit"},
+  {key:"arrival",label:T("Arrival","Llegada"),danger_between:[42,134],on_fail:"require_action"}],
+ handling:{key:"handling",label:T("Handling after receipt","Manejo posterior a la recepción"),options:[
+  {v:"served",...T("Dropped off / immediately served","Entregado / servido inmediatamente")},
+  {v:"holding",...T("Placed in hot/cold holding","Colocado en conservación")},
+  {v:"tphc",...T("Placed into TPHC","Colocado en TPHC")},
+  {v:"returned",...T("Returned to departure unit","Regresó a la unidad de salida")},
+  {v:"other",...T("Other (explain)","Otro (explique)")}]},
+ corrective_box:{key:"corrective",label:T("Corrective action","Acción correctiva"),options:[
+  {v:"reheat",...T("Reheated / rechilled","Recalentada / reenfriada")},{v:"reject",...T("Rejected / discarded","Rechazada / descartada")},
+  {v:"tphc",...T("Placed into TPHC","Colocado en TPHC")},{v:"other",...T("Other (explain)","Otro (explique)")}]}},
+
+"QAF-28":{code:"QAF-28",src:"compass",title:T("Time as a Public Health Control Log","Registro del Tiempo como Control para la Salud Pública"),
+ scope:"location",sheet_period:"day",entry_cadence:{type:"event",label:T("When food comes off temperature control","Al retirar del control de temperatura")},layout:"rows",thermometers:3,signoff:"manager",
+ note:T("After 4 hours, TCS foods using TPHC must be discarded.","Después de 4 horas, los alimentos TCS con TPHC deben desecharse."),
+ columns:[{key:"product",type:"text",label:T("Product","Producto")},
+  {key:"temp",type:"temp_f",label:T("Start temp","Temp. de inicio")},
+  {key:"time",type:"time_ampm",label:T("Start time","Hora de inicio")},
+  {key:"end_time",type:"time_ampm",label:T("End time","Hora de finalización")},
+  {key:"final",type:"choice",label:T("Final action","Acción final"),options:[{v:"sold",...T("Sold out","Vendido"),tone:"ok"},{v:"discarded",...T("Discarded","Desechado"),tone:"warn"},{v:"other",...T("Other","Otro")}]},
+  {key:"initials",type:"initials",label:T("Initials","Iniciales")}]},
+
+"QAF-34":{code:"QAF-34",src:"compass",title:T("Daily Fruit & Vegetable Wash pH Log","Registro de pH de Lavado de Frutas y Verduras"),
+ scope:"location",copies_key:"QAF-34",sheet_period:"month",entry_cadence:{type:"event",label:T("Whenever produce is washed","Cada vez que se lavan frutas y verduras")},layout:"rows",signoff:"manager",
+ asset_label:T("Station ID","ID de la estación"),asset_type:"wash_station",
+ columns:[{key:"date",type:"date",label:T("Date","Fecha")},{key:"time",type:"time_ampm",label:T("Time","Hora")},
+  {key:"ph",type:"number",label:T("pH","pH"),max:3.5,on_fail:"require_action",step:.1},
+  {key:"initials",type:"initials",label:T("Initials","Iniciales")}],
+ note:T("pH read from test paper. Corrective action required when pH > 3.5 (Diversey Suma Eden).","El pH se lee con papel indicador. Acción correctiva cuando el pH > 3.5."),
+ corrective:{key:"corrective",type:"text",label:T("Corrective action","Acción correctiva")}},
+
+"QAF-39":{code:"QAF-39",src:"compass",title:T("Near-Miss Foreign Object Log","Registro de Cuasi Accidentes de Objetos Extraños"),
+ scope:"station",sheet_period:"month",entry_cadence:{type:"event",label:T("Whenever something is found","Cada vez que se encuentra algo")},layout:"rows",signoff:"manager",
+ columns:[{key:"date",type:"date",label:T("Date","Fecha")},{key:"initials",type:"initials",label:T("Initials","Iniciales")},
+  {key:"object",type:"text",label:T("Description of object","Descripción del objeto")},
+  {key:"where",type:"text",label:T("Where found","Dónde estaba ubicado")},
+  {key:"removed",type:"choice",label:T("Removed from service?","¿Retirado del servicio?"),options:[{v:"yes",...T("Yes","Sí"),tone:"ok"},{v:"no",...T("No","No"),tone:"warn"}]}]},
+
+"LOC-COOLER":{code:"LOC-COOLER",src:"local",title:T("Cooler / Freezer Temperature Log","Registro de Temperatura de Enfriador / Congelador"),
+ scope:"station",sheet_period:"day",entry_cadence:{type:"fixed_times",times:["7:30 am","9:30 am","11:30 am","1:30 pm","3:30 pm","5:30 pm","8:30 pm","9:00 pm"],label:T("8 fixed checks a day","8 revisiones fijas al día")},
+ layout:"slots",signoff:"manager",varies_by_location:true,
+ note:T("Locally made, not a Compass form — time slots vary by a location's service hours.","Formulario local, no de Compass — los horarios varían por ubicación."),
+ slots:["7:30 am","9:30 am","11:30 am","1:30 pm","3:30 pm","5:30 pm","8:30 pm","9:00 pm"],
+ slot_field:{key:"temp",type:"temp_f",label:T("Temp","Temp"),max:41,on_fail:"require_action"},
+ columns:[{key:"unit",type:"text",label:T("Cooler / freezer","Enfriador / congelador")},{key:"shift",type:"choice",label:T("Shift","Turno"),options:[{v:"am",...T("AM","AM")},{v:"mid",...T("MID","MID")},{v:"pm",...T("PM","PM")}]}],
+ trailing:[{key:"corrective",type:"text",label:T("Manager notes","Notas del gerente")}]},
+
+"LOC-EQUIP":{code:"LOC-EQUIP",src:"local",title:T("Equipment Daily Checklist","Lista de Verificación Diaria de Equipo"),
+ scope:"station",sheet_period:"day",entry_cadence:{type:"daily",label:T("Once a day","Una vez al día")},layout:"checklist",signoff:"manager",
+ note:T("Compass Operational Safety. Anything broken is noted with the station it belongs to.","Seguridad Operativa de Compass. Lo roto se anota con su estación."),
+ groups_ck:[{name:T("Service Points","Puntos de servicio"),items:["Sneeze guards","Hot plates","Heat lamps and overhead bulbs","Hot box internal surfaces","Bain Marie containers","Ceramic serving containers","Glass serving containers","Porcelain serving containers","Melamine containers","Plastic serving containers","Glass drink and dishware","Plastic drink and dishware","Porcelain/ceramic drink and dishware","Serving utensils","Bamboo service containers","Acrylic service containers","Ice dispensing chutes","Glass bottle condiments"]},
+  {name:T("Dish Room","Lavaplatos"),items:["Bain Marie containers","Ceramic serving containers","Glass serving containers","Porcelain/ceramic serving containers","Melamine containers","Glass drink and dishware","Plastic drink and dishware","Porcelain/ceramic drink and dishware","Serving utensils","Plastic scoops","Storage containers","Knife blades"]}]},
+
+"LOC-CHICKEN":{code:"LOC-CHICKEN",src:"local",title:T("Chicken Cooking / Temp Log","Registro de Cocción / Temperatura de Pollo"),
+ scope:"station",sheet_period:"day",entry_cadence:{type:"event",label:T("Every time protein is cooked","Cada vez que se cocina proteína")},layout:"rows",
+ signoff:"roles",signoff_roles:["MOD / Director / EC","Kitchen Manager / Sous Chef","Lead"],signoff_phases:["Opening","Closing"],
+ optional_at_locations:true,
+ note:T("Breast 165°F · thighs 175°F · fried 165°F · hold at or above 140°F. Not every location uses this log.","Pechuga 165°F · muslos 175°F · frito 165°F · mantener a 140°F o más."),
+ columns:[{key:"protein",type:"text",label:T("Protein","Proteína")},{key:"date",type:"date",label:T("Date","Fecha")},
+  {key:"time",type:"time_ampm",label:T("Time","Hora")},
+  {key:"pulled",type:"temp_f",label:T("Pulled temp","Temp. al salir"),min:165,on_fail:"require_action"},
+  {key:"qty",type:"number",label:T("Quantity","Cantidad")},{key:"i1",type:"initials",label:T("Initials","Iniciales")},
+  {key:"hold_temp",type:"temp_f",label:T("Holding start temp","Temp. inicio de retención"),min:140,on_fail:"require_action"},
+  {key:"hold_time",type:"time_ampm",label:T("Time","Hora")},{key:"i2",type:"initials",label:T("Initials","Iniciales")}]}
+};
+const ORDER=["QAF-02","QAF-02A","QAF-03","QAF-04","QAF-05","QAF-10","QAF-11","QAF-22","QAF-27","QAF-28","QAF-34","QAF-39","LOC-COOLER","LOC-EQUIP","LOC-CHICKEN"];
+
+/* ============ LOCATION PROFILES ============ */
+const LOCS=[
+ {id:"khv",name:"Kahlert Village",unit:"U-4102",programs:["avoiding_gluten","oasis"],
+  stations:["Hot Line 1","Hot Line 2","Cold Rail","Grill","Bakery","Dish Room"],
+  assets:{cold_unit:["Walk-in Cooler 1","Walk-in Cooler 2","Reach-in Freezer A","Dairy Cooler 1","Line Cooler 3"],wash_station:["Prep Station 1","Prep Station 2"]},
+  therms:["T-114","T-115","T-118"],copies:{"QAF-05":2,"QAF-34":2},chicken_stations:["Grill","Hot Line 1"]},
+ {id:"phc",name:"Peterson Heritage Center",unit:"U-4108",programs:["oasis"],
+  stations:["Hot Line","Salad Bar","Grill","Dish Room"],
+  assets:{cold_unit:["Walk-in Cooler 1","Salad Bar Rail","Freezer 1"],wash_station:["Produce Sink"]},
+  therms:["T-203","T-204","T-209"],copies:{},chicken_stations:["Grill"]},
+ {id:"mil",name:"Miller Cafe",unit:"U-4121",programs:[],
+  stations:["Service Line","Dish"],assets:{cold_unit:["Grab & Go Case","Back Reach-in"],wash_station:["Prep Sink"]},
+  therms:["T-311","T-312","T-313"],copies:{},chicken_stations:[]},
+ {id:"epi",name:"Café Epicenter",unit:"U-4133",programs:["avoiding_gluten"],
+  stations:["Hot Line","Deli","Dish"],assets:{cold_unit:["Line Cooler","Walk-in"],wash_station:["Wash Station A"]},
+  therms:["T-402","T-405","T-407"],copies:{},chicken_stations:["Hot Line"]},
+ {id:"crv",name:"Crimson View",unit:"U-4140",programs:[],
+  stations:["Main Line","Dish"],assets:{cold_unit:["Walk-in Cooler","Freezer 2"],wash_station:["Prep 1"]},
+  therms:["T-501","T-503","T-506"],copies:{},chicken_stations:[]},
+ {id:"prc",name:"Price Computing Building",unit:"U-4155",programs:[],
+  stations:["Grab & Go"],assets:{cold_unit:["Grab & Go Case 1"],wash_station:[]},
+  therms:["T-601"],copies:{},chicken_stations:[],
+  only_forms:["QAF-02","QAF-04","QAF-10","QAF-39","LOC-EQUIP","LOC-COOLER"]}];
+
+/* ============ INSTANCE GENERATION ============ */
+let seed=7;function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff}
+function formRunsAt(l,c){const f=FORMS[c];
+ if(f.scope==="asset")return (l.assets[f.asset_type]||[]).length>0;
+ if(c==="QAF-34")return (l.assets.wash_station||[]).length>0;
+ return true}
+function nowH(){const d=new Date();return d.getHours()+d.getMinutes()/60}
+function parseT(s){const m=s.match(/(\d+):(\d+)\s*(am|pm)/);let h=+m[1]%12;if(m[3]==="pm")h+=12;return h+ +m[2]/60}
+const INST=[];
+LOCS.forEach(l=>{ORDER.forEach(c=>{
+ if(!formRunsAt(l,c))return;const f=FORMS[c];
+ const mk=(target,kind)=>{
+  const since=+(rnd()*5.2).toFixed(1);
+  INST.push({id:l.id+"|"+c+"|"+(target||""),loc:l,code:c,target:target||"",kind:kind||"",
+   since, used:rnd()>.24, flagged:rnd()<.17?1+Math.floor(rnd()*2):0, blocked:0, filled:Math.floor(rnd()*9), signed:rnd()<.3})};
+ if(f.scope==="station"){l.stations.forEach(s=>mk(s,"station"))}
+ else if(f.scope==="asset"){(l.assets[f.asset_type]||[]).forEach(a=>mk(a,"asset"))}
+ else if(f.scope==="trip"){mk("Catering run · 10:40 am","trip")}
+ else{const n=(l.copies&&l.copies[c])||1;
+  if(c==="QAF-34"){(l.assets.wash_station||[]).slice(0,n).forEach(a=>mk(a,"asset"))}
+  else for(let i=0;i<n;i++)mk(n>1?"Kitchen "+(i+1):"","location")}
+})});
+INST.forEach(i=>{if(i.flagged&&rnd()<.55)i.blocked=1});
+
+/* ============ CADENCE → STATUS ============ */
+function dueState(i){
+ const f=FORMS[i.code],c=f.entry_cadence;
+ if(c.type==="event")return{s:"event",txt:"As needed",pill:"p-ev"};
+ if(c.type==="interval"){
+  if(i.since>c.hours)return{s:"overdue",txt:"Overdue "+(i.since-c.hours).toFixed(1)+" hr",pill:"p-ov"};
+  if(i.since>c.hours-0.6)return{s:"soon",txt:"Due in "+Math.round((c.hours-i.since)*60)+" min",pill:"p-soon"};
+  return{s:"ok",txt:"Done "+i.since.toFixed(1)+" hr ago",pill:"p-ok"}}
+ if(c.type==="fixed_times"){
+  const passed=c.times.filter(t=>parseT(t)<=nowH()).length;
+  const done=Math.max(0,passed-(i.since>2?1:0)-(i.since>4?1:0));
+  if(done<passed)return{s:"overdue",txt:(passed-done)+" of "+passed+" slots missed",pill:"p-ov"};
+  return{s:"ok",txt:done+" of "+c.times.length+" slots done",pill:"p-ok"}}
+ if(c.type==="perday"){
+  const done=Math.min(c.times,Math.max(0,c.times-Math.floor(i.since/2)));
+  if(done<Math.min(c.times,2))return{s:"overdue",txt:done+" of "+c.times+" checks today",pill:"p-ov"};
+  return{s:"ok",txt:done+" of "+c.times+" checks today",pill:"p-ok"}}
+ if(c.type==="daily"){
+  if(i.since>8)return{s:"overdue",txt:"Not done today",pill:"p-ov"};
+  return{s:"ok",txt:"Done today",pill:"p-ok"}}
+ if(c.type==="weekly"){
+  const d=Math.round(i.since);
+  if(d>6)return{s:"overdue",txt:"Overdue — "+d+" days",pill:"p-ov"};
+  return{s:"ok",txt:"Done "+d+" days ago",pill:"p-ok"}}
+ return{s:"ok",txt:"—",pill:"p-ok"}}
+function instStatus(i){
+ if(!i.used)return{s:"unused",txt:"Not in use",pill:"p-un"};
+ if(i.blocked)return{s:"blocked",txt:"Corrective action missing",pill:"p-ov"};
+ const d=dueState(i);
+ if(d.s==="ok"&&i.flagged)return{s:"flagged",txt:i.flagged+" out of range",pill:"p-soon"};
+ return d}
+
+/* ============ STATE & NAV ============ */
+const PINS={khv:"1111",phc:"2222",mil:"3333",epi:"4444",crv:"5555",prc:"6666"};
+const S={view:"station",lang:"en",loc:"khv",sta:"Hot Line 1",open:null,online:true,sheets:{},signed:{},filter:"all",
+ unlocked:false,staPicked:false,gateLoc:null,pin:"",pinErr:false,justSubmitted:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null};
+function L(o){return (o&&(o[S.lang]||o.en))||""}
+function loc(){return LOCS.find(l=>l.id===S.loc)}
+const views={station:"v-station",manager:"v-manager",admin:"v-admin"};
+const ADMIN="lakshminarasimha.ravipati@compass-usa.com";
+const MGRMAP={
+ "lakshminarasimha.ravipati@compass-usa.com":["khv","phc","mil","epi","crv","prc"],
+ "rdm@compass-usa.com":["khv","phc","mil","epi","crv","prc"],
+ "khv.manager@compass-usa.com":["khv"],
+ "phc.manager@compass-usa.com":["phc"],
+ "mil.manager@compass-usa.com":["mil"],
+ "epi.manager@compass-usa.com":["epi"],
+ "crv.manager@compass-usa.com":["crv"],
+ "prc.manager@compass-usa.com":["prc"]};
+function go(v){S.view=v;Object.entries(views).forEach(([k,id])=>document.getElementById(id).classList.toggle("on",k===v));
+ Object.keys(views).forEach(k=>document.getElementById("t-"+k).setAttribute("aria-selected",String(k===v)));
+ if(location.hash.slice(1)!==v)location.hash=v;
+ if(v==="manager")renderManager();if(v==="admin")renderAdmin()}
+function renderAdmin(){
+ const emails=Object.keys(MGRMAP);
+ document.getElementById("admTable").innerHTML='<thead><tr><th>Manager</th>'+
+  LOCS.map(l=>'<th style="text-align:center">'+l.name+'</th>').join("")+'</tr></thead><tbody>'+
+  emails.map(e=>'<tr><td><b>'+e+'</b>'+(MGRMAP[e].length===LOCS.length?' <span class="tag t-loc">all</span>':'')+
+   (MGRMAP[e].length?'':' <span class="tag t-local">no access</span>')+'</td>'+
+   LOCS.map(l=>'<td style="text-align:center"><input type="checkbox" style="width:19px;height:19px;accent-color:var(--teal)" data-e="'+e+'" data-l="'+l.id+'"'+(MGRMAP[e].includes(l.id)?' checked':'')+'></td>').join("")+
+   '</tr>').join("")+'</tbody>';
+ document.querySelectorAll("#admTable input[data-e]").forEach(cb=>cb.onchange=()=>{
+  const e=cb.dataset.e,l=cb.dataset.l;
+  if(cb.checked){if(!MGRMAP[e].includes(l))MGRMAP[e].push(l)}else MGRMAP[e]=MGRMAP[e].filter(x=>x!==l);
+  if(S.mgr&&S.mgr.email===e)S.scopedFor=null;
+  renderAdmin()});
+ document.getElementById("addMgr").onclick=()=>{
+  const el=document.getElementById("newMgr"),v=(el.value||"").trim().toLowerCase();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))return;
+  if(!MGRMAP[v])MGRMAP[v]=[];el.value="";renderAdmin()}}
+Object.keys(views).forEach(k=>document.getElementById("t-"+k).onclick=()=>go(k));
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(views[h]&&h!==S.view)go(h)});
+document.getElementById("langBtn").onclick=()=>{S.lang=S.lang==="en"?"es":"en";
+ document.getElementById("langBtn").textContent=S.lang==="en"?"Español":"English";renderAll()};
+const netBtn=document.getElementById("netBtn");
+function paintNet(){netBtn.classList.toggle("off",!S.online);
+ document.getElementById("netTxt").textContent=!S.online
+  ?(S.queue.length?"Offline · "+S.queue.length+" queued":"Offline · saved on device")
+  :(S.syncing?"Sending "+S.syncing+"…":"Online · synced")}
+netBtn.onclick=()=>{S.online=!S.online;
+ if(S.online&&S.queue.length){const n=S.queue.length;S.syncing=n;paintNet();
+  setTimeout(()=>{S.queue=[];S.syncing=0;
+   S.flash="Back online — "+n+" queued "+(n>1?"entries were":"entry was")+" submitted automatically. Nothing to re-key.";
+   paintNet();renderStation()},900)}
+ else paintNet()};
+
+/* ============ STATION ============ */
+const locSel=document.getElementById("locSel"),staSel=document.getElementById("staSel");
+LOCS.forEach(l=>{const o=document.createElement("option");o.value=l.id;o.textContent=l.name+" · "+l.unit;locSel.appendChild(o)});
+function fillStations(){const l=loc();staSel.innerHTML=l.stations.map(s=>'<option>'+s+'</option>').join("");
+ if(!l.stations.includes(S.sta))S.sta=l.stations[0];staSel.value=S.sta}
+locSel.value=S.loc;
+locSel.onchange=()=>{S.gateLoc=locSel.value;S.unlocked=false;S.pin="";S.pinErr=false;S.open=null;renderStation()};
+staSel.onchange=()=>{S.sta=staSel.value;S.open=null;renderStation()};
+fillStations();
+
+function instFor(code,target){return INST.find(i=>i.loc.id===S.loc&&i.code===code&&i.target===(target||""))}
+function card(i){const f=FORMS[i.code],st=instStatus(i);
+ const cls=st.s==="overdue"||st.s==="blocked"?"ov":st.s==="soon"||st.s==="flagged"?"soon":(st.s==="event"||st.s==="unused")?"":"okl";
+ const byAsset=f.scope==="asset"&&i.target;
+ const big=byAsset?i.target:L(f.title);
+ const small=byAsset?(L(f.title)+' · '+L(f.entry_cadence.label)):(L(f.entry_cadence.label)+(i.target?' · '+i.target:''));
+ return'<button class="lcard '+cls+'" data-open="'+i.id+'"><div class="code">'+f.code+(f.src==="local"?" · LOCAL":"")+'</div>'+
+  '<div class="nm">'+big+'</div><div class="sub">'+small+'</div>'+
+  '<span class="pill '+st.pill+'">'+st.txt+'</span></button>'}
+
+function renderGate(){
+ const g=document.getElementById("gate"),body=document.getElementById("stationBody");
+ if(S.unlocked&&S.staPicked){g.innerHTML="";body.style.display="";const l=loc();
+  document.getElementById("lockBar").innerHTML='<b>'+l.name+'</b> · '+S.sta+'<button id="lockBtn">Switch</button>';
+  document.getElementById("lockBtn").onclick=()=>{S.unlocked=false;S.staPicked=false;S.gateLoc=null;S.pin="";S.open=null;renderStation()};
+  return false}
+ body.style.display="none";
+ if(!S.gateLoc){
+  g.innerHTML='<div class="gate"><h3>Which location is this tablet in?</h3><p>Choose the unit before recording anything. The wrong unit means the wrong record.</p>'+
+   '<div class="gloc">'+LOCS.map(l=>'<button data-gl="'+l.id+'">'+l.name+'<small>'+l.unit+'</small></button>').join("")+'</div></div>';
+  g.querySelectorAll("[data-gl]").forEach(b=>b.onclick=()=>{S.gateLoc=b.dataset.gl;S.pin="";S.pinErr=false;renderStation()})}
+ else if(!S.unlocked){const l=LOCS.find(x=>x.id===S.gateLoc);
+  g.innerHTML='<div class="gate"><h3>'+l.name+'</h3><p>Type the key below to confirm you are at the right unit.</p>'+
+   '<div class="pinbox'+(S.pinErr?" err":"")+'">'+(S.pin.replace(/./g,"•")||(S.pinErr?"wrong key":"····"))+'</div>'+
+   '<div class="keys">'+[1,2,3,4,5,6,7,8,9].map(n=>'<button data-key="'+n+'">'+n+'</button>').join("")+
+   '<button data-key="back">⌫</button><button data-key="0">0</button><button data-key="clear">✕</button></div>'+
+   '<p class="hint">Key for '+l.name+': <b style="font-size:15px;letter-spacing:2px;color:var(--teal)">'+PINS[l.id]+'</b></p>'+
+   '<button class="btn" id="gBack" style="margin-top:10px">← Different location</button></div>';
+  g.querySelector("#gBack").onclick=()=>{S.gateLoc=null;S.pinErr=false;renderStation()};
+  g.querySelectorAll("[data-key]").forEach(b=>b.onclick=()=>{const k=b.dataset.key;S.pinErr=false;
+   if(k==="back")S.pin=S.pin.slice(0,-1);else if(k==="clear")S.pin="";else if(S.pin.length<4)S.pin+=k;
+   if(S.pin.length===4){
+    if(S.pin===PINS[S.gateLoc]){S.loc=S.gateLoc;S.unlocked=true;S.pin="";locSel.value=S.loc;fillStations()}
+    else{S.pinErr=true;S.pin=""}}
+   renderStation()})}
+ else{const l=loc();
+  g.innerHTML='<div class="gate"><h3>'+l.name+'</h3><p>Which station is this tablet at?</p>'+
+   '<div class="gloc">'+l.stations.map(s=>'<button data-st="'+s+'">'+s+'</button>').join("")+'</div>'+
+   '<button class="btn" id="sBack" style="margin-top:14px">← Different location</button></div>';
+  g.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{S.sta=b.dataset.st;S.staPicked=true;staSel.value=S.sta;renderStation()});
+  g.querySelector("#sBack").onclick=()=>{S.unlocked=false;S.gateLoc=null;S.pin="";renderStation()}}
+ return true}
+
+function renderStation(){
+ if(renderGate())return;
+ const fl=document.getElementById("flash");
+ if(S.flash){fl.innerHTML='<div class="flash">'+S.flash+'</div>';S.flash=null;setTimeout(()=>{if(fl)fl.innerHTML=""},7000)}
+ const host=document.getElementById("sheetHost"),home=document.getElementById("stationHome");
+ if(S.open){home.style.display="none";host.innerHTML=renderSheet(S.open);wireSheet()}
+ else{host.innerHTML="";home.style.display="";
+  const sta=INST.filter(i=>i.loc.id===S.loc&&i.target===S.sta&&FORMS[i.code].scope==="station");
+  const others=INST.filter(i=>i.loc.id===S.loc&&FORMS[i.code].scope!=="station");
+  document.getElementById("staCount").textContent="— "+sta.length+" logs bound to this tablet";
+  document.getElementById("staGrid").innerHTML=sta.map(card).join("")||'<p style="color:var(--mut);font-size:13px">No station logs here.</p>';
+  document.getElementById("locGrid").innerHTML=others.map(card).join("");
+  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{S.open=b.dataset.open;renderStation();window.scrollTo(0,0)})}}
+
+/* ============ SHEET ENGINE ============ */
+function sheet(id){if(!S.sheets[id]){const i=INST.find(x=>x.id===id),f=FORMS[i.code];
+ S.sheets[id]=f.layout==="cards"?{items:[{handling:[],corrective:[]}]}:f.layout==="checklist"?{ck:{},broken:{}}:{rows:[{},{},{},{},{},{}]}}
+ return S.sheets[id]}
+function badVal(col,v){if(v===""||v==null)return false;const n=parseFloat(v);if(isNaN(n))return false;
+ if(col.band)return n<col.band[0]||n>col.band[1];
+ if(col.danger_between)return n>col.danger_between[0]&&n<col.danger_between[1];
+ if(col.equals!=null)return n!==col.equals;
+ if(col.max!=null&&n>col.max)return true;if(col.min!=null&&n<col.min)return true;return false}
+function rowFlagged(f,r){
+ if(f.layout==="slots"){for(let i=0;i<f.slots.length;i++)if(badVal(f.slot_field,r["s"+i]))return true;
+  return (f.columns||[]).some(c=>badVal(c,r[c.key]))}
+ let bad=false;(f.columns||[]).forEach(c=>{if(c.fail_when&&r[c.key]===c.fail_when)bad=true;
+  if(c.grouped){for(let g=0;g<(f.groups||1);g++)if(badVal(c,r[c.key+(g?g+1:"")]))bad=true}
+  else if(badVal(c,r[c.key]))bad=true});return bad}
+function rowNeedsAction(f,r){return rowFlagged(f,r)&&!(r.corrective&&String(r.corrective).trim())}
+function has(v){return String(v==null?"":v).trim()!==""}
+function initialsKeys(f){const ks=[];[].concat(f.columns||[],f.trailing||[]).forEach(c=>{if(c.type==="initials")ks.push(c.key)});return ks}
+function rowStarted(f,r){return Object.keys(r).some(k=>k!=="corrective"&&k.indexOf("ampm")!==0&&has(r[k]))}
+function validate(f,sh){
+ if(f.layout==="checklist"){
+  const n=Object.values(sh.ck||{}).filter(Boolean).length+Object.values(sh.broken||{}).filter(Boolean).length;
+  return n?null:"Nothing checked yet."}
+ if(f.layout==="cards")return (sh.items||[]).some(x=>has(x.name))?null:"Add a food item first.";
+ return (sh.rows||[]).some(r=>rowStarted(f,r))?null:"Nothing entered yet — fill in a row first."}
+
+function renderSheet(id){
+ const i=INST.find(x=>x.id===id),f=FORMS[i.code],sh=sheet(id),l=i.loc,st=instStatus(i);
+ let h='<div class="sheet"><div class="sh-top"><div><div class="code">'+f.code+(f.src==="local"?" · LOCALLY MADE":"")+'</div><h3>'+L(f.title)+'</h3></div>'+
+  '<div class="sh-acts"><button class="btn pri" id="backBtn">All logs</button></div></div>';
+ h+='<div class="meta"><div><span>Unit</span><b>'+l.name+' · '+l.unit+'</b></div>'+
+  '<div><span>Scope</span><b>'+({location:"Location",station:"Station",asset:"Equipment",trip:"Trip"}[f.scope])+(i.target?" · "+i.target:"")+'</b></div>'+
+  '<div><span>Sheet</span><b>'+({day:"Mon 12/07/2026",week:"Week of 12/01",month:"December 2026"}[f.sheet_period])+'</b></div>'+
+  '<div><span>Verification</span><b>'+(S.signed[id]?'✓ '+S.signed[id].by:'<span style="color:var(--mut)">Pending</span>')+'</b></div></div>';
+ h+='<div class="cad"><span>Cadence: '+L(f.entry_cadence.label)+'</span><span class="pill '+st.pill+'">'+st.txt+'</span></div>';
+ if(f.header_fields)h+='<div class="leg" style="border-bottom:1px solid var(--line)">'+f.header_fields.map(x=>'<div><label>'+L(x.label)+'</label><input class="inp" style="width:100%" placeholder="—"></div>').join("")+'</div>';
+ if(f.thermometers)h+='<div class="therm"><h4>'+(S.lang==="en"?"Thermometer verification":"Verificación del termómetro")+'</h4>'+l.therms.map(t=>'<b>'+t+'</b>').join("")+'</div>';
+ if(f.note)h+='<div class="note">'+L(f.note)+'</div>';
+ if(f.rule_note)h+='<div class="note" style="background:var(--amb-l);color:var(--amb)">'+L(f.rule_note)+'</div>';
+ h+= f.layout==="cards"?renderCards(f,sh):f.layout==="checklist"?renderChecklist(f,sh):f.layout==="slots"?renderSlots(f,sh):renderRows(f,sh);
+ if(f.signoff==="roles")h+=renderRoleSignoff(f);
+ const blocked=(sh.rows||[]).filter(r=>rowNeedsAction(f,r)).length;
+ const vErr=blocked?null:validate(f,sh);
+ const sub=S.justSubmitted;S.justSubmitted=null;
+ const msg=blocked?('⚠ '+blocked+' reading'+(blocked>1?'s':'')+' out of range — corrective action required')
+  :vErr?vErr:(sub||'Ready to submit');
+ h+='<div class="sh-foot">'+(f.layout==="checklist"?'':'<button class="btn" id="addRow">+ Add '+(f.layout==="cards"?"food item":"row")+'</button>')+
+  '<div class="msg'+(blocked?' bad':(!vErr&&sub)?' ok':'')+'" id="footMsg">'+msg+'</div>'+
+  '<button class="btn sv" id="submitBtn" style="margin-left:auto"'+((blocked||vErr)?' disabled':'')+'>Submit</button></div></div>';
+ return h}
+
+function fieldCell(col,r,idx,kk){
+ const k=kk||col.key,v=r[k]==null?"":r[k];
+ const bad=col.fail_when?(v===col.fail_when):badVal(col,v);
+ if(col.type==="choice")return'<div class="chips">'+col.options.map(o=>'<button class="chip'+(o.tone?" "+o.tone:"")+'" data-i="'+idx+'" data-k="'+k+'" data-v="'+o.v+'" aria-pressed="'+(v===o.v)+'">'+L(o)+'</button>').join("")+'</div>';
+ if(col.type==="time_ampm"){const ak=(k==="time"?"ampm":"ampm_"+k),av=r[ak]||"am";
+  return'<span style="display:inline-flex;align-items:center"><input class="cell num" style="width:58px" data-i="'+idx+'" data-k="'+k+'" value="'+v+'" placeholder="--:--" inputmode="numeric">'+
+   '<span class="ampm"><button data-i="'+idx+'" data-k="'+ak+'" data-v="am" aria-pressed="'+(av==="am")+'">AM</button><button data-i="'+idx+'" data-k="'+ak+'" data-v="pm" aria-pressed="'+(av==="pm")+'">PM</button></span></span>'}
+ const num=["temp_f","number","date","initials"].includes(col.type);
+ const w=col.type==="temp_f"?"62px":col.type==="initials"?"54px":col.type==="date"?"68px":col.type==="number"?"72px":"100%";
+ const suf=col.type==="temp_f"?'<span style="font-size:11px;color:var(--mut);font-weight:700">°F</span>':col.suffix?'<span style="font-size:10px;color:var(--mut);font-weight:700">'+col.suffix+'</span>':"";
+ return'<span style="display:inline-flex;align-items:center;gap:3px;'+(w==="100%"?"width:100%":"")+'"><input class="cell '+(num?"num ":"")+(bad?"bad":(v&&(col.max!=null||col.min!=null||col.equals!=null||col.band)?"good":""))+
+  '" style="width:'+w+'" data-i="'+idx+'" data-k="'+k+'" value="'+String(v).replace(/"/g,"&quot;")+'" placeholder="'+(col.type==="date"?"MM/DD":col.type==="initials"?"––":"")+'" inputmode="'+(num?"decimal":"text")+'">'+suf+'</span>'}
+
+function renderRows(f,sh){
+ const G=f.groups||1;let th="";
+ f.columns.forEach(c=>{if(!c.grouped)th+='<th>'+L(c.label)+'</th>'});
+ for(let g=0;g<G;g++)f.columns.filter(c=>c.grouped).forEach(c=>{th+='<th>'+L(c.label)+(G>1?" "+(g+1):"")+'</th>'});
+ if(f.corrective)th+='<th style="min-width:180px">'+L(f.corrective.label)+'</th>';
+ let body="";
+ sh.rows.forEach((r,idx)=>{const need=rowNeedsAction(f,r);let tds="";
+  f.columns.forEach(c=>{if(!c.grouped)tds+='<td>'+fieldCell(c,r,idx)+'</td>'});
+  for(let g=0;g<G;g++)f.columns.filter(c=>c.grouped).forEach(c=>{tds+='<td>'+fieldCell(c,r,idx,c.key+(g?g+1:""))+'</td>'});
+  if(f.corrective)tds+='<td class="'+(need?"req":"")+'">'+fieldCell({key:"corrective",type:"text"},r,idx,"corrective")+(need?'<div class="rowflag">Required</div>':'')+'</td>';
+  body+='<tr>'+tds+'</tr>'});
+ return'<div class="tblwrap"><table class="log"><thead><tr>'+th+'</tr></thead><tbody>'+body+'</tbody></table></div>'}
+
+function renderSlots(f,sh){
+ let th=f.columns.map(c=>'<th>'+L(c.label)+'</th>').join("");
+ th+=f.slots.map(s=>'<th style="text-align:center">'+s+'</th>').join("");
+ th+=(f.trailing||[]).map(c=>'<th'+(c.key==="corrective"?' style="min-width:160px"':'')+'>'+L(c.label)+'</th>').join("");
+ let body="";
+ sh.rows.forEach((r,idx)=>{const need=rowNeedsAction(f,r);
+  let tds=f.columns.map(c=>'<td>'+fieldCell(c,r,idx)+'</td>').join("");
+  for(let s=0;s<f.slots.length;s++)tds+='<td>'+fieldCell(f.slot_field,r,idx,"s"+s)+'</td>';
+  tds+=(f.trailing||[]).map(c=>'<td class="'+(c.key==="corrective"&&need?"req":"")+'">'+fieldCell(c,r,idx)+(c.key==="corrective"&&need?'<div class="rowflag">Required</div>':'')+'</td>').join("");
+  body+='<tr>'+tds+'</tr>'});
+ return'<div class="tblwrap"><table class="log" style="min-width:'+(560+f.slots.length*78)+'px"><thead><tr>'+th+'</tr></thead><tbody>'+body+'</tbody></table></div>'}
+
+function renderChecklist(f,sh){
+ return'<div class="ckgrid">'+f.groups_ck.map((g,gi)=>'<div class="ckcol"><h6>'+L(g.name)+'</h6>'+
+  g.items.map((it,ii)=>{const k=gi+"-"+ii,on=!!sh.ck[k],br=!!sh.broken[k];
+   return'<label class="ckrow'+(br?" bad":"")+'"><input type="checkbox" data-ck="'+k+'"'+(on?" checked":"")+'><span>'+it+'</span>'+
+    '<button data-br="'+k+'" aria-pressed="'+br+'">Broken</button></label>'}).join("")+'</div>').join("")+'</div>'}
+
+function renderRoleSignoff(f){
+ return'<div class="signrows"><h6>Sign-off</h6>'+f.signoff_roles.map(r=>
+  '<div class="srow"><label>'+r+'</label>'+f.signoff_phases.map(p=>'<input class="inp" style="min-width:120px" placeholder="'+p+'">').join("")+'</div>').join("")+'</div>'}
+
+function renderCards(f,sh){
+ return sh.items.map((it,i)=>{const dep=f.stages[0],arr=f.stages[1];
+  const dB=badVal(dep,it.dep_temp),aB=badVal(arr,it.arr_temp);
+  return'<div class="card-item"><h5>Food item '+(i+1)+'</h5><div class="leg">'+
+   '<div style="grid-column:1/-1"><label>Food item</label><input class="inp" style="width:100%" data-ci="'+i+'" data-ck2="name" value="'+(it.name||"")+'" placeholder="e.g. Hot catering — roasted vegetables"></div>'+
+   ['dep','arr'].map((p,pi)=>{const stg=f.stages[pi],bad=pi?aB:dB;
+    return'<div><label>'+L(stg.label)+' — time / temp / init</label><span style="display:flex;gap:5px">'+
+     '<input class="cell num" style="width:58px;border-color:var(--line)" data-ci="'+i+'" data-ck2="'+p+'_time" value="'+(it[p+"_time"]||"")+'" placeholder="--:--">'+
+     '<input class="cell num '+(bad?"bad":it[p+"_temp"]?"good":"")+'" style="width:60px;border-color:var(--line)" data-ci="'+i+'" data-ck2="'+p+'_temp" value="'+(it[p+"_temp"]||"")+'" placeholder="°F">'+
+     '<input class="cell num" style="width:50px;border-color:var(--line)" data-ci="'+i+'" data-ck2="'+p+'_init" value="'+(it[p+"_init"]||"")+'" placeholder="––"></span>'+
+     (bad?'<div class="rowflag">'+(pi?"Out of range on arrival":"Do not transport — 42–134°F")+'</div>':'')+'</div>'}).join("")+
+   '<div><label>'+L(f.handling.label)+'</label><div class="boxg">'+f.handling.options.map(o=>
+     '<label><input type="checkbox" data-ci="'+i+'" data-cbox="handling" value="'+o.v+'"'+((it.handling||[]).includes(o.v)?" checked":"")+'><span>'+L(o)+'</span></label>').join("")+'</div></div>'+
+   '<div><label>'+L(f.corrective_box.label)+'</label><div class="boxg">'+f.corrective_box.options.map(o=>
+     '<label><input type="checkbox" data-ci="'+i+'" data-cbox="corrective" value="'+o.v+'"'+((it.corrective||[]).includes(o.v)?" checked":"")+'><span>'+L(o)+'</span></label>').join("")+'</div></div>'+
+   '<div><label>Time used / discarded</label><input class="inp" style="width:100%" data-ci="'+i+'" data-ck2="used" value="'+(it.used||"")+'" placeholder="--:--"></div>'+
+   '<div><label>Manager initial</label><input class="inp" style="width:100%" data-ci="'+i+'" data-ck2="mgr" value="'+(it.mgr||"")+'" placeholder="––"></div></div></div>'}).join("")}
+
+function wireSheet(){
+ const id=S.open,i=INST.find(x=>x.id===id),f=FORMS[i.code],sh=sheet(id);
+ document.getElementById("backBtn").onclick=()=>{S.open=null;renderStation()};
+ const ar=document.getElementById("addRow");
+ if(ar)ar.onclick=()=>{if(f.layout==="cards")sh.items.push({handling:[],corrective:[]});else sh.rows.push({});renderStation()};
+ document.getElementById("submitBtn").onclick=()=>{
+  if(S.online)S.justSubmitted="✓ Submitted and sent for verification — blank sheet ready for the next entry.";
+  else{S.queue.push({code:i.code,target:i.target,loc:i.loc.id});
+   S.justSubmitted="✓ Saved on this tablet — "+S.queue.length+" waiting. They send themselves the moment the network is back."}
+  paintNet();
+  i.used=true;                      // first submit starts tracking this log here
+  delete S.sheets[id];              // hand back a fresh blank form
+  i.since=0;i.flagged=0;i.blocked=0; // cadence clock restarts
+  renderStation()};
+ document.querySelectorAll("#sheetHost input.cell,#sheetHost .inp").forEach(el=>{
+  if(el.dataset.i!=null)el.oninput=()=>{sh.rows[+el.dataset.i][el.dataset.k]=el.value;refresh()};
+  else if(el.dataset.ci!=null&&el.dataset.ck2)el.oninput=()=>{sh.items[+el.dataset.ci][el.dataset.ck2]=el.value;refresh()}});
+ document.querySelectorAll("#sheetHost .chip,#sheetHost .ampm button").forEach(b=>b.onclick=()=>{sh.rows[+b.dataset.i][b.dataset.k]=b.dataset.v;refresh()});
+ document.querySelectorAll("#sheetHost input[data-cbox]").forEach(b=>b.onchange=()=>{const it=sh.items[+b.dataset.ci],k=b.dataset.cbox;
+  it[k]=it[k]||[];if(b.checked)it[k].push(b.value);else it[k]=it[k].filter(x=>x!==b.value);refresh()});
+ document.querySelectorAll("#sheetHost input[data-ck]").forEach(b=>b.onchange=()=>{sh.ck[b.dataset.ck]=b.checked;refresh()});
+ document.querySelectorAll("#sheetHost button[data-br]").forEach(b=>b.onclick=e=>{e.preventDefault();sh.broken[b.dataset.br]=!sh.broken[b.dataset.br];refresh()})}
+
+let fk=null;
+function refresh(){const a=document.activeElement;
+ if(a&&a.dataset)fk=a.dataset.i!=null?"i"+a.dataset.i+"|"+a.dataset.k:(a.dataset.ci!=null?"c"+a.dataset.ci+"|"+a.dataset.ck2:null);
+ const pos=a&&a.selectionStart;renderStation();
+ if(fk){const[t,k]=fk.split("|");const sel=t[0]==="i"?'[data-i="'+t.slice(1)+'"][data-k="'+k+'"]':'[data-ci="'+t.slice(1)+'"][data-ck2="'+k+'"]';
+  const el=document.querySelector("#sheetHost "+sel);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}}
+
+/* ============ DASHBOARD ============ */
+const mgLoc=document.getElementById("mgLoc"),mgSta=document.getElementById("mgSta");
+mgLoc.innerHTML='<option value="all">All locations (6)</option>'+LOCS.map(l=>'<option value="'+l.id+'">'+l.name+'</option>').join("");
+function fillMgSta(){const v=mgLoc.value;
+ if(v==="all"){mgSta.innerHTML='<option value="all">All stations</option>';mgSta.disabled=true}
+ else{mgSta.disabled=false;const l=LOCS.find(x=>x.id===v);
+  mgSta.innerHTML='<option value="all">All stations</option>'+l.stations.map(s=>'<option>'+s+'</option>').join("")}}
+mgLoc.onchange=()=>{fillMgSta();renderManager()};mgSta.onchange=renderManager;fillMgSta();
+
+/* ---- opening a sheet to review it ---- */
+const INIT_POOL=["RM","DL","JT","MB","AC","KS","PV"];
+function rseed(s){let h=11;for(let k=0;k<s.length;k++)h=(h*31+s.charCodeAt(k))&0x7fffffff;
+ return()=>{h=(h*1103515245+12345)&0x7fffffff;return h/0x7fffffff}}
+function pick(a,R){return a[Math.floor(R()*a.length)]}
+function subjFor(code,i,R){
+ if(code==="QAF-04"||code==="LOC-COOLER")return i.target||"Cooler";
+ if(code==="QAF-10")return pick(["Sanitizer bucket","Prep surface","Slicer station"],R);
+ if(code==="QAF-11")return pick(i.loc.therms,R);
+ if(code==="QAF-34")return i.target||"Wash station";
+ if(code==="QAF-02"||code==="QAF-02A")return pick(["Chicken breast, raw","Romaine, chopped","Shell eggs","Shredded cheese"],R);
+ if(code==="QAF-39")return pick(["Plastic fragment","Metal shaving","Glass chip"],R);
+ if(code==="LOC-EQUIP")return pick(["Service points","Dish room"],R);
+ return pick(["Herb roasted chicken","Mac & cheese","Garden salad","Beef chili","Turkey gravy","Roasted vegetables"],R)}
+function readFor(code,bad,R){const n=(a,b)=>Math.round(a+R()*(b-a));
+ switch(code){
+  case"QAF-04":case"LOC-COOLER":return (bad?n(44,52):n(34,41))+"°F";
+  case"QAF-03":return (bad?n(112,132):n(142,168))+"°F";
+  case"QAF-10":return (bad?pick([150,180,600],R):400)+" ppm";
+  case"QAF-11":return (bad?n(34,37):32)+"°F";
+  case"QAF-34":return "pH "+(bad?(3.8+R()*.8):(2.9+R()*.5)).toFixed(1);
+  case"QAF-05":return n(166,174)+"°F cook · "+(bad?n(74,86):n(58,69))+"°F @2h";
+  case"QAF-02":case"QAF-02A":return (bad?n(46,54):n(34,40))+"°F";
+  case"QAF-22":return n(60,180)+" portions";
+  case"QAF-27":return n(142,152)+"°F dep · "+(bad?n(96,120):n(138,146))+"°F arr";
+  case"QAF-28":return n(1,4)+" hr on TPHC";
+  case"QAF-39":return bad?"Removed from service":"Logged, not removed";
+  case"LOC-EQUIP":return bad?n(1,3)+" items broken":"All checked";
+  case"LOC-CHICKEN":return (bad?n(150,162):n(166,178))+"°F pulled";
+  default:return "Recorded"}}
+function corrFor(R){return pick(["Moved to Walk-in 1, service call placed","Discarded, new batch started",
+ "Reheated to 168°F and returned to line","Bucket remade, retested at 400 ppm","Thermometer pulled, swapped for spare"],R)}
+function reviewRows(i){const R=rseed(i.id),n=3+Math.floor(R()*5),out=[];
+ for(let k=0;k<n;k++){const h=7+Math.floor(R()*11),m=Math.floor(R()*12)*5;
+  const bad=i.flagged>0&&k>=n-i.flagged;
+  out.push({t:((h%12)||12)+":"+String(m).padStart(2,"0")+(h<12?" am":" pm"),
+   s:subjFor(i.code,i,R),v:readFor(i.code,bad,R),by:pick(INIT_POOL,R),bad,
+   c:bad?(i.blocked&&k===n-1?"":corrFor(R)):""})}
+ return out}
+function renderPaper(i,rows){const f=FORMS[i.code],sg=S.signed[i.id];
+ const blanks=Math.max(0,14-rows.length);
+ const per={day:["Date:","Fecha:","12/07/2026"],week:["Week of:","Semana de:","12/01/2026"],month:["Month:","Mes:","December 2026"]}[f.sheet_period];
+ return'<div class="paper"><div class="ptop">'+
+  '<div><b>Unit Name/Number:</b><i>Nombre de la Unidad/Número:</i><em>'+i.loc.name+' · '+i.loc.unit+'</em></div>'+
+  '<div><b>'+per[0]+'</b><i>'+per[1]+'</i><em>'+per[2]+'</em></div>'+
+  '<div style="flex:2"><b>Manager Verification:</b><i>(signature when complete)</i><em>'+(sg?sg.by:"—")+'</em></div>'+
+  '<div><b>Date Verified:</b><i>Fecha de Verificación:</i><em>'+(sg?sg.at:"—")+'</em></div></div>'+
+  (i.target?'<div class="ptop" style="border-top:0"><div style="flex:1"><b>'+(f.asset_label?f.asset_label.en:"Station")+':</b><em>'+i.target+'</em></div></div>':'')+
+  '<div class="ptitle"><h3>'+f.title.en.toUpperCase()+'</h3><span>'+f.title.es+'</span></div>'+
+  '<table class="pt"><thead><tr><th>Time</th><th>Entry</th><th>Reading</th><th>Initials</th><th>Corrective Action</th></tr></thead><tbody>'+
+  rows.map(r=>'<tr><td class="c">'+r.t+'</td><td>'+r.s+'</td><td class="c">'+r.v+'</td><td class="c">'+r.by+'</td><td>'+(r.c||"")+'</td></tr>').join("")+
+  new Array(blanks).fill('<tr><td class="c"></td><td></td><td class="c"></td><td class="c"></td><td></td></tr>').join("")+
+  '</tbody></table>'+
+  '<div class="pfoot"><span>Form '+f.code+(f.src==="local"?" · locally made":"")+' · Retain on file per QA policy</span>'+
+  '<span>Generated from U Dining Logs</span></div></div>'}
+
+function renderReview(){
+ const i=INST.find(x=>x.id===S.review),f=FORMS[i.code],rows=reviewRows(i),sg=S.signed[i.id];
+ const td='style="padding:9px 8px;font-weight:600"';
+ return'<div class="sheet"><div class="sh-top"><div><div class="code">'+f.code+'</div><h3>'+L(f.title)+'</h3></div>'+
+  '<div class="sh-acts"><button class="btn gh" id="revExport">Export for auditor</button>'+
+  '<button class="btn pri" id="revBack">← Back to list</button></div></div>'+
+  '<div class="meta"><div><span>Unit</span><b>'+i.loc.name+'</b></div>'+
+  '<div><span>'+({location:"Location",station:"Station",asset:"Equipment",trip:"Trip"}[f.scope])+'</span><b>'+(i.target||i.loc.unit)+'</b></div>'+
+  '<div><span>Sheet</span><b>'+({day:"Mon 12/07/2026",week:"Week of 12/01",month:"December 2026"}[f.sheet_period])+'</b></div>'+
+  '<div><span>Entries</span><b>'+rows.length+'</b></div></div>'+
+  '<div class="tblwrap"><table class="log" style="min-width:680px"><thead><tr><th>Time</th><th>Entry</th><th>Reading</th><th>By</th><th>Corrective action</th></tr></thead><tbody>'+
+  rows.map(r=>'<tr><td '+td+'>'+r.t+'</td><td '+td+'>'+r.s+'</td>'+
+   '<td style="padding:9px 8px;font-weight:800;color:var('+(r.bad?'--crim':'--grn')+')">'+r.v+(r.bad?' ⚠':'')+'</td>'+
+   '<td '+td+'>'+r.by+'</td>'+
+   '<td style="padding:9px 8px">'+(r.bad?(r.c||'<span class="rowflag">Missing — chase this</span>'):'<span style="color:var(--mut)">—</span>')+'</td></tr>').join("")+
+  '</tbody></table></div><div class="sh-foot">'+
+  (sg?'<div class="msg ok">✓ Verified by '+sg.by+' · '+sg.at+' · locked read-only</div>'
+   :'<div class="msg">Review the entries, then verify to lock this sheet.</div>'+
+    '<button class="btn sv" id="revSign" style="margin-left:auto">Verify &amp; lock</button>')+
+  '</div></div>'}
+
+function renderManager(){
+ const kpiEl=document.getElementById("mgKpi"),filEl=document.getElementById("mgFilters"),
+  wrapEl=document.querySelector("#v-manager .mgwrap"),signEl=document.getElementById("signBox"),
+  barEl=document.querySelector("#v-manager .bar");
+ if(!S.mgr){
+  [kpiEl,filEl,signEl,barEl].forEach(e=>e.style.display="none");
+  wrapEl.style.border="0";wrapEl.style.background="transparent";
+  wrapEl.innerHTML='<div class="gate"><h3>Dashboard sign-in</h3>'+
+   '<p>Anything you verify is signed in your name, so sign in once before you start.</p>'+
+   '<div style="display:grid;gap:9px;max-width:330px;margin:0 auto">'+
+    '<input class="inp" id="mgMail" type="email" placeholder="work email" style="width:100%">'+
+    '<input class="inp" id="mgPin" type="password" inputmode="numeric" maxlength="4" placeholder="4-digit PIN" style="width:100%"></div>'+
+   '<p class="hint" id="mgMsg" style="min-height:16px">&nbsp;</p>'+
+   '<button class="btn sv" id="mgGo">Sign in</button>'+
+   '<p class="hint" style="margin-top:15px;line-height:1.7">Demo logins · any 4-digit PIN<br>'+
+   '<b>'+ADMIN+'</b> — all locations<br>'+
+   '<b>khv.manager@compass-usa.com</b> — Kahlert only</p></div>';
+  const go=()=>{const em=(document.getElementById("mgMail").value||"").trim(),
+    pn=(document.getElementById("mgPin").value||"").trim(),msg=document.getElementById("mgMsg");
+   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){msg.textContent="Enter your work email.";msg.style.color="var(--crim)";return}
+   if(!/^\d{4}$/.test(pn)){msg.textContent="PIN must be 4 digits.";msg.style.color="var(--crim)";return}
+   S.mgr={email:em.toLowerCase()};S.scopedFor=null;renderManager()};
+  document.getElementById("mgGo").onclick=go;
+  document.getElementById("mgPin").onkeydown=e=>{if(e.key==="Enter")go()};
+  return}
+ const allowed=MGRMAP[S.mgr.email]||[];
+ if(!allowed.length){
+  [kpiEl,filEl,signEl,barEl].forEach(e=>e.style.display="none");
+  wrapEl.style.border="0";wrapEl.style.background="transparent";
+  wrapEl.innerHTML='<div class="gate"><h3>No locations assigned</h3>'+
+   '<p>'+S.mgr.email+' is not mapped to a location yet. An admin sets that in the Managers tab.</p>'+
+   '<button class="btn" id="noOut">Sign out</button></div>';
+  document.getElementById("noOut").onclick=()=>{S.mgr=null;S.scopedFor=null;renderManager()};
+  return}
+ if(S.scopedFor!==S.mgr.email){
+  mgLoc.innerHTML=(allowed.length>1?'<option value="all">All my locations ('+allowed.length+')</option>':'')+
+   LOCS.filter(l=>allowed.includes(l.id)).map(l=>'<option value="'+l.id+'">'+l.name+'</option>').join("");
+  mgLoc.value=allowed.length>1?"all":allowed[0];S.scopedFor=S.mgr.email;fillMgSta()}
+ if(S.review){
+  [kpiEl,filEl,signEl,barEl].forEach(e=>e.style.display="none");
+  wrapEl.style.border="0";wrapEl.style.background="transparent";
+  const inst0=INST.find(x=>x.id===S.review);
+  if(S.exp){
+   wrapEl.innerHTML='<div class="bar"><button class="btn pri" id="expBack">← Back to entries</button>'+
+    '<span style="font-size:13px;color:var(--mut);font-weight:600">This is what the inspector gets — same layout as the paper form.</span></div>'+
+    renderPaper(inst0,reviewRows(inst0));
+   document.getElementById("expBack").onclick=()=>{S.exp=false;renderManager()};
+   return}
+  wrapEl.innerHTML=renderReview();
+  document.getElementById("revExport").onclick=()=>{S.exp=true;renderManager();window.scrollTo(0,0)};
+  document.getElementById("revBack").onclick=()=>{S.review=null;S.exp=false;renderManager()};
+  const rs=document.getElementById("revSign");
+  if(rs)rs.onclick=()=>{const inst=INST.find(x=>x.id===S.review);if(inst)inst.signed=true;
+   S.signed[S.review]={by:S.mgr.email,at:"12/07/2026 2:09 PM MST"};renderManager()};
+  return}
+ [kpiEl,filEl,signEl,barEl].forEach(e=>e.style.display="");
+ wrapEl.style.border="";wrapEl.style.background="";
+ wrapEl.innerHTML='<table class="mg" id="mgTable"></table>';
+ let rows=INST.filter(i=>allowed.includes(i.loc.id));
+ if(mgLoc.value!=="all")rows=rows.filter(i=>i.loc.id===mgLoc.value);
+ if(mgSta.value!=="all")rows=rows.filter(i=>i.target===mgSta.value||FORMS[i.code].scope!=="station");
+ const stats=rows.map(i=>({i,st:instStatus(i)}));
+ const n=s=>stats.filter(x=>x.st.s===s).length;
+ const unsigned=rows.filter(i=>!i.signed).length;
+ document.getElementById("mgKpi").innerHTML=
+  '<div class="tl"><span>Live sheets in scope</span><b>'+rows.length+'</b></div>'+
+  '<div class="cr"><span>Overdue by cadence</span><b>'+n("overdue")+'</b></div>'+
+  '<div class="cr"><span>Missing corrective action</span><b>'+n("blocked")+'</b></div>'+
+  '<div class="am"><span>Due within the hour</span><b>'+n("soon")+'</b></div>'+
+  '<div class="gr"><span>On schedule</span><b>'+(n("ok")+n("event"))+'</b></div>'+
+  '<div><span>Not in use</span><b>'+n("unused")+'</b></div>'+
+  '<div class="tl"><span>Awaiting sign-off</span><b>'+unsigned+'</b></div>';
+ const fl=[["all","Everything"],["blocked","Missing corrective action"],["overdue","Overdue"],["soon","Due soon"],["flagged","Out of range"],["event","As needed"],["unused","Not in use"]];
+ document.getElementById("mgFilters").innerHTML=fl.map(([k,t])=>'<button class="chip" data-f="'+k+'" aria-pressed="'+(S.filter===k)+'">'+t+'</button>').join("");
+ document.querySelectorAll("#mgFilters .chip").forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;renderManager()});
+ let show=S.filter==="all"?stats:stats.filter(x=>x.st.s===S.filter);
+ const rank={blocked:0,overdue:1,soon:2,flagged:3,ok:4,event:5,unused:6};
+ show.sort((a,b)=>rank[a.st.s]-rank[b.st.s]||a.i.loc.name.localeCompare(b.i.loc.name));
+ const totalRows=show.length;show=show.slice(0,25);
+ let body="",lastLoc="";
+ show.forEach(({i,st})=>{const f=FORMS[i.code];
+  if(i.loc.name!==lastLoc){lastLoc=i.loc.name;body+='<tr class="grp"><td colspan="5">'+lastLoc+' · '+i.loc.unit+'</td></tr>'}
+  body+='<tr data-rev="'+i.id+'" style="cursor:pointer"><td class="l">'+f.code+'<small>'+L(f.title)+'</small></td>'+
+   '<td><span class="tag t-'+({location:"loc",station:"sta",asset:"ast",trip:"trip"}[f.scope])+'">'+f.scope+'</span>'+(i.target?'<small>'+i.target+'</small>':'')+'</td>'+
+   '<td>'+L(f.entry_cadence.label)+'</td>'+
+   '<td>'+(i.flagged?'<span class="pill p-soon">'+i.flagged+' out of range</span>':'<span style="color:var(--mut)">—</span>')+'</td>'+
+   '<td><span class="pill '+st.pill+'">'+st.txt+'</span></td></tr>'});
+ if(totalRows>show.length)body+='<tr><td colspan="5" style="color:var(--mut);font-weight:600">Showing '+show.length+' of '+totalRows+' — use the filters above to narrow it down.</td></tr>';
+ document.getElementById("mgTable").innerHTML='<thead><tr><th>Form</th><th>Scope</th><th>Cadence</th><th>Readings</th><th>Status</th></tr></thead><tbody>'+
+  (body||'<tr><td colspan="5" style="color:var(--mut)">Nothing matches that filter.</td></tr>')+'</tbody>';
+ document.querySelectorAll("#mgTable [data-rev]").forEach(tr=>tr.onclick=()=>{S.review=tr.dataset.rev;renderManager();window.scrollTo(0,0)});
+ const sb=document.getElementById("signBox");
+ sb.style.cssText="background:none;border:0;padding:0;margin-top:20px;text-align:right";
+ sb.innerHTML='<button class="btn" id="mgOut">Sign out</button>';
+ document.getElementById("mgOut").onclick=()=>{S.mgr=null;S.review=null;S.scopedFor=null;renderManager()}}
+
+/* ============ BOOT ============ */
+function tick(){const d=new Date(),el=document.getElementById("clock");if(!el)return;
+ const day=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()];
+ const dd=String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0")+"/"+d.getFullYear();
+ let h=d.getHours();const m=String(d.getMinutes()).padStart(2,"0"),ap=h<12?"AM":"PM";
+ h=(h%12)||12;
+ el.textContent=day+" "+dd+" · "+h+":"+m+" "+ap}
+tick();setInterval(tick,30000);
+function renderAll(){renderStation();if(S.view==="manager")renderManager()}
+const h0=location.hash.slice(1);
+renderStation();
+if(views[h0]&&h0!=="station")go(h0);
+</script>
+</body>
+</html>
