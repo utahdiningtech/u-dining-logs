@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>U Dining Food Safety Logs — Working Demo</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="claude:search" content="An interactive demo of a digital food-safety logging app for university dining kitchens, replacing paper QAF log forms. Fifteen forms are defined as data and drawn by one engine, scoped per location, per station, per cooler or per delivery trip. A station tablet view lets staff fill temperature, sanitizer, holding, production and checklist logs with out-of-range readings flagged and a corrective action forced before submit. A manager dashboard rolls up what is overdue by each form's own cadence.">
 <style>
 /* Design plan: operational kitchen tool. Compass-form teal + crimson alerts.
@@ -26,7 +27,8 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 .top{background:var(--teal-d);color:#fff;padding:0 16px;position:sticky;top:0;z-index:30}
 .top-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:14px;height:56px}
 .brand{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
-.brand .m{width:26px;height:26px;border-radius:6px;background:#fff;color:var(--teal-d);display:grid;place-items:center;font-size:13px;font-weight:800}
+.brand .m{display:flex;background:#be0000;padding:7px 10px;border-radius:7px}
+.brand .logo{display:block;height:24px;width:auto;fill:#fff}
 .brand small{display:block;font-weight:500;font-size:11px;opacity:.65;letter-spacing:.04em;text-transform:uppercase}
 .tabs{display:flex;gap:2px;margin-left:auto;background:rgba(255,255,255,.1);padding:3px;border-radius:9px}
 .tabs button{background:none;border:0;color:#cfe2e8;padding:7px 13px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
@@ -35,12 +37,12 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 .clock{font-size:11px;opacity:.7;white-space:nowrap}
 .demo-strip{background:var(--amb-l);color:var(--amb);border-bottom:1px solid var(--line);font-size:12px;padding:7px 16px;text-align:center;font-weight:600}
 .wrap{max-width:1240px;margin:0 auto;padding:18px 16px 70px}
-@media(max-width:700px){.tabs button{padding:7px 9px;font-size:12px}.brand small,.clock{display:none}}
+@media(max-width:700px){.tabs button{padding:7px 9px;font-size:12px}.brand small,.clock,.brand .m+span{display:none}}
 </style>
 
 <header class="top">
   <div class="top-in">
-    <div class="brand"><span class="m">U</span><span>U Dining Logs<small>Chartwells · Food Safety</small></span></div>
+    <div class="brand"><span class="m"><svg class="logo" viewBox="28 33 1790 435" role="img" aria-label="U Dining"><path fill-rule="evenodd" d="M28 33H246V163H205V330H327V163H280V33H498V163H460V380L378 462H152L69 380V163H28ZM606 142H700C785 142 833 194 833 272S785 402 700 402H606ZM668 187V357H697C743 357 769 325 769 272S743 187 697 187ZM870 142H930V402H870ZM975 142H1036L1135 297V142H1190V402H1130L1030 246V402H975ZM1245 142H1302V402H1245ZM1350 142H1411L1505 297V142H1560V402H1500L1405 246V402H1350ZM1808 150C1780 141 1752 138 1722 138C1645 138 1595 193 1595 272S1645 405 1725 405C1762 405 1792 398 1818 385V250H1708V297H1760V354C1750 358 1738 360 1726 360C1685 360 1660 324 1660 272S1687 185 1728 185C1752 185 1775 189 1798 198Z"/><text x="418" y="466" font-size="46">®</text></svg></span><span>Logs<small>Chartwells · Food Safety</small></span></div>
     <span class="clock" id="clock"></span>
     <nav class="tabs" role="tablist" aria-label="Views">
       <button role="tab" id="t-station" aria-selected="true">Station tablet</button>
