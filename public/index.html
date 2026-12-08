@@ -714,7 +714,9 @@ function prefillRows(f,sh){const cols=f.columns||[];
  (sh.rows||[]).forEach(function(r){
   if(!rowStarted(f,r)&&(r._auto||(!has(r.date)&&!has(r.time)))){
    if(hasDate)r.date=st.date;
-   if(hasTime){r.time=st.time;r.ampm=r.ampm||st.ampm}
+   // an auto row follows the clock outright: keeping an earlier am/pm here
+   // would read 1:46 pm back as 1:46 am
+   if(hasTime){r.time=st.time;r.ampm=st.ampm}
    r._auto=true}})}
 function validate(f,sh){
  if(f.layout==="checklist"){
