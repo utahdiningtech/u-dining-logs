@@ -191,8 +191,14 @@ table.log{border-collapse:collapse;width:100%;min-width:620px}
 table.log th{background:var(--line-s);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);padding:9px 8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:bottom}
 table.log td{border-bottom:1px solid var(--line-s);padding:3px 5px}
 table.log tr:nth-child(even) td{background:rgba(0,0,0,.015)}
-.cell{width:100%;border:1px solid transparent;background:transparent;border-radius:6px;padding:9px 7px;font-size:14px;font-weight:600;min-height:40px}
-.cell:focus{outline:0;border-color:var(--teal);background:var(--card)}
+/* Every cell that takes input looks like it takes input. A borderless grid
+   reads fine with a mouse and reads as blank paper on a tablet, and an
+   assistant in gloves will not go hunting for an invisible field. */
+.cell{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:7px;
+ padding:10px 8px;font-size:15px;font-weight:600;min-height:44px}
+.cell::placeholder{color:var(--mut);opacity:.55;font-weight:600}
+.cell:hover{border-color:var(--border-strong,#c9d3d8)}
+.cell:focus{outline:0;border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-l);background:var(--card)}
 .cell.num{text-align:center;font-variant-numeric:tabular-nums}
 .cell.bad{background:var(--crim-l);border-color:var(--crim);color:var(--crim)}
 .cell.good{color:var(--grn)}
