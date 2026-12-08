@@ -702,7 +702,20 @@ function rowFlagged(f,r){
 function rowNeedsAction(f,r){return rowFlagged(f,r)&&!(r.corrective&&String(r.corrective).trim())}
 function has(v){return String(v==null?"":v).trim()!==""}
 function initialsKeys(f){const ks=[];[].concat(f.columns||[],f.trailing||[]).forEach(c=>{if(c.type==="initials")ks.push(c.key)});return ks}
-function rowStarted(f,r){return Object.keys(r).some(k=>k!=="corrective"&&k.indexOf("ampm")!==0&&has(r[k]))}
+function rowStarted(f,r){const auto=!!r._auto;
+ return Object.keys(r).some(function(k){
+  if(k==="corrective"||k.charAt(0)==="_"||k.indexOf("ampm")===0)return false;
+  if(auto&&(k==="date"||k==="time"))return false;
+  return has(r[k])})}
+function prefillRows(f,sh){const cols=f.columns||[];
+ const hasDate=cols.some(c=>c.key==="date"),hasTime=cols.some(c=>c.key==="time");
+ if(!hasDate&&!hasTime)return;
+ const st=nowStamp();
+ (sh.rows||[]).forEach(function(r){
+  if(!rowStarted(f,r)&&(r._auto||(!has(r.date)&&!has(r.time)))){
+   if(hasDate)r.date=st.date;
+   if(hasTime){r.time=st.time;r.ampm=r.ampm||st.ampm}
+   r._auto=true}})}
 function validate(f,sh){
  if(f.layout==="checklist"){
   const n=Object.values(sh.ck||{}).filter(Boolean).length+Object.values(sh.broken||{}).filter(Boolean).length;
@@ -712,6 +725,7 @@ function validate(f,sh){
 
 function renderSheet(id){
  const i=INST.find(x=>x.id===id),f=FORMS[i.code],sh=sheet(id),l=i.loc,st=instStatus(i),lv=st.live;
+ prefillRows(f,sh);
  let h='<div class="sheet"><div class="sh-top"><div><div class="code">'+f.code+(f.src==="local"?" · LOCALLY MADE":"")+'</div><h3>'+L(f.title)+'</h3></div>'+
   '<div class="sh-acts"><button class="btn pri" id="backBtn">← Back to all logs</button></div></div>';
  h+='<div class="meta"><div><span>Location</span><b>'+l.name+'</b></div>'+
@@ -743,18 +757,23 @@ function nowStamp(){const d=new Date();let h=d.getHours();const ap=h<12?"am":"pm
 // inputs rather than re-rendering, which would take the caret out of the cell
 // they are mid-way through. Only the generic "date" and "time" columns get a
 // stamp: cook time, cooling start and expiry are not now.
-function stampRow(f,sh,idx){const cols=f.columns||[],r=sh.rows[idx];if(!r)return;
- const has=k=>cols.some(c=>c.key===k);
- const st=nowStamp();let touched=false;
- if(has("date")&&!r.date){r.date=st.date;touched=true;
+// Called when real content first lands in a row that is still showing an auto
+// stamp: the clock is read again and written straight into those two inputs,
+// not through a re-render, which would take the caret out of the cell being
+// typed in.
+function stampRow(f,sh,idx){const cols=f.columns||[],r=sh.rows[idx];
+ if(!r||!r._auto)return false;
+ const col=k=>cols.some(c=>c.key===k);
+ const st=nowStamp();delete r._auto;
+ if(col("date")){r.date=st.date;
   const el=document.querySelector('#sheetHost input[data-i="'+idx+'"][data-k="date"]');
-  if(el&&!el.value)el.value=st.date}
- if(has("time")&&!r.time){r.time=st.time;r.ampm=r.ampm||st.ampm;touched=true;
+  if(el)el.value=st.date}
+ if(col("time")){r.time=st.time;r.ampm=st.ampm;
   const el=document.querySelector('#sheetHost input[data-i="'+idx+'"][data-k="time"]');
-  if(el&&!el.value)el.value=st.time;
+  if(el)el.value=st.time;
   document.querySelectorAll('#sheetHost .ampm button[data-i="'+idx+'"][data-k="ampm"]').forEach(function(b){
    b.setAttribute("aria-pressed",String(b.dataset.v===r.ampm))})}
- return touched}
+ return true}
 
 function fieldCell(col,r,idx,kk){
  const k=kk||col.key,v=r[k]==null?"":r[k];
@@ -837,19 +856,23 @@ function wireSheet(){
   renderStation();
   if(S.online)loadLiveForLocation(i.loc.id).then(renderStation);};
  document.querySelectorAll("#sheetHost input.cell,#sheetHost .inp").forEach(el=>{
-  if(el.dataset.i!=null)el.oninput=()=>{const ix=+el.dataset.i;
-   sh.rows[ix][el.dataset.k]=el.value;
-   if(el.value&&el.dataset.k!=="date"&&el.dataset.k!=="time")stampRow(f,sh,ix);
+  if(el.dataset.i!=null)el.oninput=()=>{const ix=+el.dataset.i,k=el.dataset.k;
+   if(k==="date"||k==="time")delete sh.rows[ix]._auto;
+   sh.rows[ix][k]=el.value;
+   if(el.value&&k!=="date"&&k!=="time")stampRow(f,sh,ix);
    refresh()};
   else if(el.dataset.ci!=null&&el.dataset.ck2)el.oninput=()=>{sh.items[+el.dataset.ci][el.dataset.ck2]=el.value;refresh()}});
- document.querySelectorAll("#sheetHost .chip,#sheetHost .ampm button").forEach(b=>b.onclick=()=>{sh.rows[+b.dataset.i][b.dataset.k]=b.dataset.v;refresh()});
+ document.querySelectorAll("#sheetHost .chip,#sheetHost .ampm button").forEach(b=>b.onclick=()=>{const ix=+b.dataset.i;
+  if(b.dataset.k.indexOf("ampm")===0)delete sh.rows[ix]._auto;else stampRow(f,sh,ix);
+  sh.rows[ix][b.dataset.k]=b.dataset.v;refresh()});
  document.querySelectorAll("#sheetHost input[data-cbox]").forEach(b=>b.onchange=()=>{const it=sh.items[+b.dataset.ci],k=b.dataset.cbox;
   it[k]=it[k]||[];if(b.checked)it[k].push(b.value);else it[k]=it[k].filter(x=>x!==b.value);refresh()});
  document.querySelectorAll("#sheetHost input[data-ck]").forEach(b=>b.onchange=()=>{sh.ck[b.dataset.ck]=b.checked;refresh()});
  document.querySelectorAll("#sheetHost button[data-br]").forEach(b=>b.onclick=e=>{e.preventDefault();sh.broken[b.dataset.br]=!sh.broken[b.dataset.br];refresh()})}
 
 function saveSheet(inst,f,sh){
- const rows=(sh.rows||[]).filter(function(r){return rowStarted(f,r)});
+ const rows=(sh.rows||[]).filter(function(r){return rowStarted(f,r)}).map(function(r){
+  const out={};Object.keys(r).forEach(function(k){if(k.charAt(0)!=="_")out[k]=r[k]});return out});
  const payload=f.layout==="checklist"?[{checked:sh.ck,broken:sh.broken}]:(f.layout==="cards"?(sh.items||[]):rows);
  payload.forEach(function(row){
   POST("/entries",{form_code:inst.code,location:inst.loc.id,
