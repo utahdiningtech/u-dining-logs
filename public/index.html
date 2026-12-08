@@ -81,7 +81,15 @@ h2.sec span{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px;
 .p-ok{background:var(--grn-l);color:var(--grn)}.p-ev{background:var(--vio-l);color:var(--vio)}
 .p-sign{background:var(--teal-l);color:var(--teal)}
 .p-un{background:var(--line-s);color:var(--mut)}
-.loc-logs{opacity:.92}
+.tabs{display:flex;gap:8px;margin:18px 0 14px;flex-wrap:wrap}
+.tabs button{background:var(--card);border:1px solid var(--line);color:var(--mut);border-radius:999px;
+ padding:10px 17px;font-size:14.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:9px}
+.tabs button:hover{border-color:var(--teal);color:var(--teal)}
+.tabs button[aria-selected="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+.tabs .badge{background:var(--crim);color:#fff;border-radius:999px;font-size:12px;font-weight:800;padding:2px 8px;min-width:20px;text-align:center}
+.tabs button[aria-selected="true"] .badge{background:rgba(255,255,255,.26)}
+.tabs .badge.q{background:var(--line-s);color:var(--mut)}
+.tabs button[aria-selected="true"] .badge.q{background:rgba(255,255,255,.26);color:#fff}
 </style>
 
 <style>
@@ -120,9 +128,8 @@ h2.sec span{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px;
   </div>
   <div id="flash"></div>
   <div id="stationHome">
-    <h2 class="sec">This station <span id="staCount"></span></h2>
+    <div class="tabs" id="logTabs"></div>
     <div class="grid" id="staGrid"></div>
-    <h2 class="sec">Location logs <span>— shared across the whole unit</span></h2>
     <div class="grid loc-logs" id="locGrid"></div>
   </div>
   <div id="sheetHost"></div>
@@ -568,7 +575,7 @@ function POST(p,b){return API(p,{method:"POST",body:JSON.stringify(b||{})})}
 
 /* ============ STATE & NAV ============ */
 const S={view:"station",lang:"en",loc:"khv",sta:"Hot Line 1",open:null,online:true,sheets:{},signed:{},filter:"all",
- unlocked:false,staPicked:false,gateLoc:null,justSubmitted:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null,adm:null,
+ unlocked:false,staPicked:false,gateLoc:null,justSubmitted:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null,adm:null,tab:"station",
  live:{},rev:{id:null,sheet:null,entries:[]},revSheet:null,liveFor:null,liveBusy:false};
 function L(o){return (o&&(o[S.lang]||o.en))||""}
 function loc(){return LOCS.find(l=>l.id===S.loc)}
@@ -708,9 +715,26 @@ function renderStation(){
  else{host.innerHTML="";home.style.display="";
   const sta=INST.filter(i=>i.loc.id===S.loc&&i.target===S.sta&&FORMS[i.code].scope==="station");
   const others=INST.filter(i=>i.loc.id===S.loc&&FORMS[i.code].scope!=="station");
-  document.getElementById("staCount").textContent="— "+sta.length+" logs bound to this tablet";
-  document.getElementById("staGrid").innerHTML=sta.slice().sort(byUrgency).map(card).join("")||'<p style="color:var(--mut);font-size:13px">No station logs here.</p>';
-  document.getElementById("locGrid").innerHTML=others.slice().sort(byUrgency).map(card).join("");
+  // A tab hides whatever is behind it, and a shared log nobody can see is a
+  // shared log nobody does. Each tab carries what is waiting on it: red for
+  // late, grey for simply not started yet.
+  const tally=function(list){let late=0,open=0;
+   list.forEach(function(i){const st=instStatus(i);
+    if(st.s==="overdue"||st.s==="blocked"||st.s==="soon"||st.s==="flagged")late++;
+    else if(st.s==="none")open++});
+   return{late:late,open:open}};
+  const tab=function(key,label,list){const t=tally(list),on=S.tab===key;
+   const b=t.late?'<span class="badge">'+t.late+' due</span>'
+        :(t.open?'<span class="badge q">'+t.open+'</span>':'');
+   return'<button data-tab="'+key+'" aria-selected="'+on+'">'+label+b+'</button>'};
+  document.getElementById("logTabs").innerHTML=
+   tab("station",S.sta,sta)+tab("unit",(S.lang==="en"?"Unit logs":"Registros de la unidad"),others);
+  document.querySelectorAll("#logTabs [data-tab]").forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;renderStation()});
+  const showSta=S.tab!=="unit";
+  const sg=document.getElementById("staGrid"),lg=document.getElementById("locGrid");
+  sg.style.display=showSta?"":"none";lg.style.display=showSta?"none":"";
+  sg.innerHTML=sta.slice().sort(byUrgency).map(card).join("")||'<p style="color:var(--mut);font-size:13px">No logs bound to this station.</p>';
+  lg.innerHTML=others.slice().sort(byUrgency).map(card).join("")||'<p style="color:var(--mut);font-size:13px">No shared logs at this unit.</p>';
   document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{S.open=b.dataset.open;renderStation();window.scrollTo(0,0)})}}
 
 /* ============ SHEET ENGINE ============ */
