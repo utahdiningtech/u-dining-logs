@@ -1279,14 +1279,20 @@ function has(v){return String(v==null?"":v).trim()!==""}
 function rowStarted(f,r){const auto=!!r._auto;
  return Object.keys(r).some(function(k){
   if(k==="corrective"||k.charAt(0)==="_"||k.indexOf("ampm")===0)return false;
-  if(auto&&(k==="date"||k==="time"))return false;
+  if(auto&&(k==="date"||k==="time"||k==="station_unit"))return false;
   return has(r[k])})}
-function prefillRows(f,sh){const cols=f.columns||[];
+function prefillRows(f,sh,inst){const cols=f.columns||[];
  const hasDate=cols.some(c=>c.key==="date"),hasTime=cols.some(c=>c.key==="time");
- if(!hasDate&&!hasTime)return;
+ // The tablet is already at a station, so nobody should key it in. Only the
+ // generic station column fills: "cooler / freezer" is which cooler, and the
+ // transport log's departing and receiving units are other locations.
+ const hasSta=cols.some(c=>c.key==="station_unit");
+ const here=inst&&f.scope==="station"?inst.target:"";
+ if(!hasDate&&!hasTime&&!(hasSta&&here))return;
  const st=nowStamp();
  (sh.rows||[]).forEach(function(r){
-  if(!rowStarted(f,r)&&(r._auto||(!has(r.date)&&!has(r.time)))){
+  if(!rowStarted(f,r)&&(r._auto||(!has(r.date)&&!has(r.time))||(hasSta&&!has(r.station_unit)))){
+   if(hasSta&&here)r.station_unit=here;
    if(hasDate)r.date=st.date;
    // an auto row follows the clock outright: keeping an earlier am/pm here
    // would read 1:46 pm back as 1:46 am
@@ -1342,7 +1348,7 @@ function renderSheet(id){
  if(!sh._loaded&&!sh._loading&&S.online){
   loadSheetEntries(i,f,sh).then(function(){if(S.open===id)renderStation()});
   return '<div class="pf"><div class="gate"><p>'+(S.lang==="es"?"Abriendo la hoja de hoy\u2026":"Opening today\u2019s sheet\u2026")+'</p></div></div>'}
- prefillRows(f,sh);
+ prefillRows(f,sh,i);
  const es=S.lang==="es",locked=st.s==="verified";
  let h='<div class="pf"><div class="pf-bar"><button class="pf-back" id="backBtn">← '+(es?"Todos los registros":"All logs")+'</button>'+
   '<span class="pf-where"><b>'+i.loc.name+'</b>'+(i.target?" · "+i.target:"")+' · '+L(f.entry_cadence.label)+'</span><span class="pill '+st.pill+'">'+st.txt+'</span></div>';
@@ -1842,7 +1848,7 @@ function tickBlankRows(){
  if(!S.open)return;
  const i=INST.find(x=>x.id===S.open);if(!i)return;
  const f=FORMS[i.code],sh=S.sheets[S.open];if(!sh||!sh.rows)return;
- prefillRows(f,sh);
+ prefillRows(f,sh,i);
  const act=document.activeElement;
  sh.rows.forEach(function(r,ix){
   if(!r._auto)return;

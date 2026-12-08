@@ -21,7 +21,7 @@ global.fetch=async()=>({ok:true,json:async()=>({})});
 
 const sandbox={};
 const run=new Function(code+`
-;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted};`);
+;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows};`);
 run.call(sandbox);
 const t=sandbox.__t;
 
@@ -124,6 +124,28 @@ check("autosave sends started rows only, without internal fields", () => {
 check("there is no Submit button left on a sheet", () => {
   if (code.indexOf('id="submitBtn"') >= 0) throw new Error("submitBtn still rendered");
   if (/function submitSheet/.test(code)) throw new Error("submitSheet still defined");
+});
+
+
+// The tablet knows its station, so the station column fills itself — but a
+// filled station must not turn a blank row into a record.
+check("station column autofills without making the row a record", () => {
+  const i = t.INST.find(x => x.code === "QAF-03");
+  const f = t.FORMS[i.code];
+  t.S.open = i.id; t.S.sheets = {};
+  const sh = t.sheet(i.id);
+  t.prefillRows(f, sh, i);
+  const r0 = sh.rows[0];
+  if (r0.station_unit !== i.target) throw new Error("station not filled: " + r0.station_unit);
+  if (t.rowStarted(f, r0)) throw new Error("an autofilled row must not count as started");
+  if (t.savable(f, sh).length !== 0) throw new Error("autofilled rows must not be saved");
+  // a real reading makes it a record, and the station rides along
+  const col = (f.columns || []).find(c => c.key === "product") || (f.columns || []).find(c => !["date","time","ampm","station_unit","corrective"].includes(c.key));
+  r0[col.key] = "Chili"; delete r0._auto;
+  const recs = t.savable(f, sh);
+  if (recs.length !== 1) throw new Error("expected the started row to save");
+  if (recs[0].data.station_unit !== i.target) throw new Error("station missing from the saved record");
+  t.S.open = null; t.S.sheets = {};
 });
 
 console.log(fails ? "\n" + fails + " FAILED" : "\nall passed");
