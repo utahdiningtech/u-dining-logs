@@ -102,6 +102,8 @@ h2.sec span{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px;
 .gloc button{background:var(--bg);border:1px solid var(--line);border-radius:var(--rad);padding:15px 10px;font-size:14px;font-weight:700;cursor:pointer;line-height:1.3}
 .gloc button:hover{border-color:var(--teal);color:var(--teal)}
 .gloc button small{display:block;font-weight:600;color:var(--mut);font-size:11.5px;margin-top:3px}
+.gloc .unitpick{border-style:dashed;border-color:var(--teal);color:var(--teal)}
+.gloc .unitpick small{color:var(--teal);opacity:.75}
 .pinbox{font-size:30px;letter-spacing:13px;font-weight:800;height:44px;margin:4px 0 14px;font-variant-numeric:tabular-nums;color:var(--teal)}
 .pinbox.err{color:var(--crim);animation:sh .3s}
 @keyframes sh{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
@@ -577,7 +579,7 @@ function POST(p,b){return API(p,{method:"POST",body:JSON.stringify(b||{})})}
 
 /* ============ STATE & NAV ============ */
 const S={view:"station",lang:"en",loc:"khv",sta:"Hot Line 1",open:null,online:true,sheets:{},signed:{},filter:"all",
- unlocked:false,staPicked:false,gateLoc:null,justSubmitted:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null,adm:null,tab:"station",
+ unlocked:false,staPicked:false,gateLoc:null,justSubmitted:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null,adm:null,tab:"station",unitOnly:false,
  live:{},rev:{id:null,sheet:null,entries:[]},revSheet:null,liveFor:null,liveBusy:false};
 function L(o){return (o&&(o[S.lang]||o.en))||""}
 function loc(){return LOCS.find(l=>l.id===S.loc)}
@@ -691,8 +693,9 @@ function byUrgency(a,b){const sa=instStatus(a),sb=instStatus(b),fa=FORMS[a.code]
 function renderGate(){
  const g=document.getElementById("gate"),body=document.getElementById("stationBody");
  if(S.unlocked&&S.staPicked){g.innerHTML="";body.style.display="";const l=loc();
-  document.getElementById("lockBar").innerHTML='<b>'+l.name+'</b> · '+S.sta+'<button id="lockBtn">Switch</button>';
-  document.getElementById("lockBtn").onclick=()=>{S.unlocked=false;S.staPicked=false;S.gateLoc=null;S.open=null;renderStation()};
+  document.getElementById("lockBar").innerHTML='<b>'+l.name+'</b> · '+
+   (S.unitOnly?(S.lang==="en"?"Unit logs":"Registros de la unidad"):S.sta)+'<button id="lockBtn">Switch</button>';
+  document.getElementById("lockBtn").onclick=()=>{S.unlocked=false;S.staPicked=false;S.unitOnly=false;S.gateLoc=null;S.open=null;renderStation()};
   return false}
  body.style.display="none";
  if(!S.gateLoc){
@@ -701,10 +704,18 @@ function renderGate(){
   g.querySelectorAll("[data-gl]").forEach(b=>b.onclick=()=>{S.gateLoc=b.dataset.gl;S.loc=b.dataset.gl;S.unlocked=true;
    locSel.value=S.loc;fillStations();renderStation();loadLiveForLocation(S.loc).then(renderStation)})}
  else{const l=loc();
+  // The dock tablet is not a station. It can be parked on the unit's shared
+  // logs, and then it shows nothing else.
+  const unitLbl=S.lang==="en"?"Unit logs":"Registros de la unidad";
+  const unitSub=S.lang==="en"?"receiving, coolers, calibration":"recepci\u00f3n, c\u00e1maras, calibraci\u00f3n";
   g.innerHTML='<div class="gate"><h3>'+l.name+'</h3><p>Which station is this tablet at?</p>'+
-   '<div class="gloc">'+l.stations.map(s=>'<button data-st="'+s+'">'+s+'</button>').join("")+'</div>'+
+   '<div class="gloc">'+l.stations.map(s=>'<button data-st="'+s+'">'+s+'</button>').join("")+
+    '<button data-st="__unit" class="unitpick">'+unitLbl+'<small>'+unitSub+'</small></button></div>'+
    '<button class="btn" id="sBack" style="margin-top:14px">← Different location</button></div>';
-  g.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{S.sta=b.dataset.st;S.staPicked=true;staSel.value=S.sta;renderStation()});
+  g.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{
+   if(b.dataset.st==="__unit"){S.unitOnly=true;S.tab="unit"}
+   else{S.unitOnly=false;S.tab="station";S.sta=b.dataset.st;staSel.value=S.sta}
+   S.staPicked=true;renderStation()});
   g.querySelector("#sBack").onclick=()=>{S.unlocked=false;S.gateLoc=null;renderStation()}}
  return true}
 
@@ -729,10 +740,10 @@ function renderStation(){
    const b=t.late?'<span class="badge">'+t.late+' due</span>'
         :(t.open?'<span class="badge q">'+t.open+'</span>':'');
    return'<button data-tab="'+key+'" aria-selected="'+on+'">'+label+b+'</button>'};
-  document.getElementById("logTabs").innerHTML=
+  document.getElementById("logTabs").innerHTML=S.unitOnly?"":
    tab("station",S.sta,sta)+tab("unit",(S.lang==="en"?"Unit logs":"Registros de la unidad"),others);
   document.querySelectorAll("#logTabs [data-tab]").forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;renderStation()});
-  const showSta=S.tab!=="unit";
+  const showSta=!S.unitOnly&&S.tab!=="unit";
   const sg=document.getElementById("staGrid"),lg=document.getElementById("locGrid");
   sg.style.display=showSta?"":"none";lg.style.display=showSta?"none":"";
   sg.innerHTML=sta.slice().sort(byUrgency).map(card).join("")||'<p style="color:var(--mut);font-size:13px">No logs bound to this station.</p>';
