@@ -1228,7 +1228,12 @@ function paintSaves(){
 
 // Unsent work survives a reload or a flat battery, until the day turns over.
 function keepDrafts(){try{localStorage.setItem("udl_drafts",JSON.stringify({day:periodKeyFor("day"),sheets:S.sheets}))}catch(e){}}
-try{const d=JSON.parse(localStorage.getItem("udl_drafts"));if(d&&d.day===periodKeyFor("day"))S.sheets=d.sheets}catch(e){}
+try{const d=JSON.parse(localStorage.getItem("udl_drafts"));
+ if(d&&d.day===periodKeyFor("day")){S.sheets=d.sheets;
+  // The cache holds what was typed, never the fact that the sheet was read.
+  // Kept, a reloaded tablet would trust its own copy forever and never see an
+  // entry another tablet at the same station had made.
+  Object.keys(S.sheets).forEach(function(k){delete S.sheets[k]._loaded;delete S.sheets[k]._loading})}}catch(e){}
 function badVal(col,v){if(v===""||v==null)return false;const n=parseFloat(v);if(isNaN(n))return false;
  if(col.band)return n<col.band[0]||n>col.band[1];
  if(col.danger_between)return n>col.danger_between[0]&&n<col.danger_between[1];
