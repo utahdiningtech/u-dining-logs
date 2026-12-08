@@ -83,15 +83,15 @@ h2.sec span{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px;
 .p-ok{background:var(--grn-l);color:var(--grn)}.p-ev{background:var(--vio-l);color:var(--vio)}
 .p-sign{background:var(--teal-l);color:var(--teal)}
 .p-un{background:var(--line-s);color:var(--mut)}
-.tabs{display:flex;gap:8px;margin:18px 0 14px;flex-wrap:wrap}
-.tabs button{background:var(--card);border:1px solid var(--line);color:var(--mut);border-radius:999px;
+#logTabs{display:flex;gap:8px;margin:18px 0 14px;flex-wrap:wrap}
+#logTabs button{background:var(--card);border:1px solid var(--line);color:var(--mut);border-radius:999px;
  padding:10px 17px;font-size:14.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:9px}
-.tabs button:hover{border-color:var(--teal);color:var(--teal)}
-.tabs button[aria-selected="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
-.tabs .badge{background:var(--crim);color:#fff;border-radius:999px;font-size:12px;font-weight:800;padding:2px 8px;min-width:20px;text-align:center}
-.tabs button[aria-selected="true"] .badge{background:rgba(255,255,255,.26)}
-.tabs .badge.q{background:var(--line-s);color:var(--mut)}
-.tabs button[aria-selected="true"] .badge.q{background:rgba(255,255,255,.26);color:#fff}
+#logTabs button:hover{border-color:var(--teal);color:var(--teal)}
+#logTabs button[aria-selected="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+#logTabs .badge{background:var(--crim);color:#fff;border-radius:999px;font-size:12px;font-weight:800;padding:2px 8px;min-width:20px;text-align:center}
+#logTabs button[aria-selected="true"] .badge{background:rgba(255,255,255,.26)}
+#logTabs .badge.q{background:var(--line-s);color:var(--mut)}
+#logTabs button[aria-selected="true"] .badge.q{background:rgba(255,255,255,.26);color:#fff}
 </style>
 
 <style>
@@ -130,7 +130,7 @@ h2.sec span{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px;
   </div>
   <div id="flash"></div>
   <div id="stationHome">
-    <div class="tabs" id="logTabs"></div>
+    <div id="logTabs"></div>
     <div class="grid" id="staGrid"></div>
     <div class="grid loc-logs" id="locGrid"></div>
   </div>
