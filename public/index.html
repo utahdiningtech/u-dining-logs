@@ -1152,13 +1152,14 @@ async function loadSheetEntries(inst,f,sh){
  if(!r.ok)return;
  const got=r.entries||[];
  if(f.layout==="checklist"){const last=got[got.length-1];
-  if(last){sh.ck=last.data.checked||{};sh.broken=last.data.broken||{};sh._id=last.id;sh._state="saved";sh._at=last.created_at}}
+  if(last){sh.ck=last.data.checked||{};sh.broken=last.data.broken||{};sh._id=last.id;sh._state="saved";
+   sh._sig=sig({checked:sh.ck,broken:sh.broken});sh._at=savedAt(last.created_at)}}
  else if(f.layout==="cards"){
   const items=got.map(function(e){const it=Object.assign({handling:[],corrective:[]},e.data);
-   it._id=e.id;it._state="saved";it._at=e.created_at;return it});
+   it._id=e.id;it._state="saved";it._sig=sig(clean(it));it._at=savedAt(e.created_at);return it});
   sh.items=items.concat([{handling:[],corrective:[]}])}
  else{const rows=got.map(function(e){const r2=Object.assign({},e.data);
-   r2._id=e.id;r2._state="saved";r2._at=e.created_at;return r2});
+   r2._id=e.id;r2._state="saved";r2._sig=sig(clean(r2));r2._at=savedAt(e.created_at);return r2});
   const blanks=[];for(let n=0;n<Math.max(2,6-rows.length);n++)blanks.push({});
   sh.rows=rows.concat(blanks)}}
 // Everything the sheet would send, each piece tied to the object it came from
@@ -1169,6 +1170,11 @@ function savable(f,sh){
   return any?[{src:sh,data:{checked:sh.ck,broken:sh.broken}}]:[]}
  if(f.layout==="cards")return (sh.items||[]).filter(it=>has(it.name)).map(it=>({src:it,data:clean(Object.assign({},sh.head,it))}));
  return (sh.rows||[]).filter(r=>rowStarted(f,r)).map(r=>({src:r,data:clean(r)}))}
+function savedAt(ts){if(!ts)return"";
+ const d=new Date(String(ts).replace(" ","T")+"Z");
+ if(isNaN(d))return"";
+ const u=utahNow(d),ap=u.h<12?"am":"pm",h=u.h%12||12;
+ return h+":"+String(u.min).padStart(2,"0")+" "+ap}
 function clean(o){const out={};Object.keys(o).forEach(k=>{if(k.charAt(0)!=="_")out[k]=o[k]});return out}
 function sig(d){try{return JSON.stringify(d)}catch(e){return String(Math.random())}}
 let saveTimer=null;
@@ -1480,6 +1486,7 @@ function paint(){
 function edited(){const m=document.getElementById("footMsg");if(m&&m.removeAttribute)m.removeAttribute("data-result");paint()}
 function wireSheet(){
  const id=S.open,i=INST.find(x=>x.id===id),f=FORMS[i.code],sh=sheet(id),host=document.getElementById("sheetHost");
+ paintSaves();   // rows loaded from the database show their "Saved" line straight away
  host.onclick=e=>{
   const el=e.target.closest&&e.target.closest("button,input");if(!el)return;
   const d=el.dataset;
