@@ -631,7 +631,7 @@ netBtn.onclick=()=>{S.online=!S.online;
 
 /* ============ STATION ============ */
 const locSel=document.getElementById("locSel"),staSel=document.getElementById("staSel");
-LOCS.forEach(l=>{const o=document.createElement("option");o.value=l.id;o.textContent=l.name+" · "+l.unit;locSel.appendChild(o)});
+LOCS.forEach(l=>{const o=document.createElement("option");o.value=l.id;o.textContent=l.name;locSel.appendChild(o)});
 function fillStations(){const l=loc();staSel.innerHTML=l.stations.map(s=>'<option>'+s+'</option>').join("");
  if(!l.stations.includes(S.sta))S.sta=l.stations[0];staSel.value=S.sta}
 locSel.value=S.loc;
@@ -659,7 +659,7 @@ function renderGate(){
  body.style.display="none";
  if(!S.gateLoc){
   g.innerHTML='<div class="gate"><h3>Which location is this tablet in?</h3><p>Choose the unit before recording anything. The wrong unit means the wrong record.</p>'+
-   '<div class="gloc">'+LOCS.map(l=>'<button data-gl="'+l.id+'">'+l.name+'<small>'+l.unit+'</small></button>').join("")+'</div></div>';
+   '<div class="gloc">'+LOCS.map(l=>'<button data-gl="'+l.id+'">'+l.name+'</button>').join("")+'</div></div>';
   g.querySelectorAll("[data-gl]").forEach(b=>b.onclick=()=>{S.gateLoc=b.dataset.gl;S.loc=b.dataset.gl;S.unlocked=true;
    locSel.value=S.loc;fillStations();renderStation();loadLiveForLocation(S.loc).then(renderStation)})}
  else{const l=loc();
@@ -714,7 +714,7 @@ function renderSheet(id){
  const i=INST.find(x=>x.id===id),f=FORMS[i.code],sh=sheet(id),l=i.loc,st=instStatus(i),lv=st.live;
  let h='<div class="sheet"><div class="sh-top"><div><div class="code">'+f.code+(f.src==="local"?" · LOCALLY MADE":"")+'</div><h3>'+L(f.title)+'</h3></div>'+
   '<div class="sh-acts"><button class="btn pri" id="backBtn">← Back to all logs</button></div></div>';
- h+='<div class="meta"><div><span>Unit</span><b>'+l.name+' · '+l.unit+'</b></div>'+
+ h+='<div class="meta"><div><span>Location</span><b>'+l.name+'</b></div>'+
   '<div><span>Scope</span><b>'+({location:"Location",station:"Station",asset:"Equipment",trip:"Trip"}[f.scope])+(i.target?" · "+i.target:"")+'</b></div>'+
   '<div><span>Sheet</span><b>'+periodKeyFor(f.sheet_period)+'</b></div>'+
   '<div><span>Verification</span><b>'+(lv&&lv.status==="verified"?'✓ verified':'<span style="color:var(--mut)">Pending</span>')+'</b></div></div>';
@@ -901,8 +901,8 @@ function renderReview(){
  return'<div class="sheet"><div class="sh-top"><div><div class="code">'+f.code+'</div><h3>'+L(f.title)+'</h3></div>'+
   '<div class="sh-acts"><button class="btn gh" id="revExport">Export for auditor</button>'+
   '<button class="btn pri" id="revBack">← Back to list</button></div></div>'+
-  '<div class="meta"><div><span>Unit</span><b>'+i.loc.name+'</b></div>'+
-  '<div><span>'+({location:"Location",station:"Station",asset:"Equipment",trip:"Trip"}[f.scope])+'</span><b>'+(i.target||i.loc.unit)+'</b></div>'+
+  '<div class="meta"><div><span>Location</span><b>'+i.loc.name+'</b></div>'+
+  '<div><span>'+({location:"Location",station:"Station",asset:"Equipment",trip:"Trip"}[f.scope])+'</span><b>'+(i.target||i.loc.name)+'</b></div>'+
   '<div><span>Sheet</span><b>'+(sh.period_key||"\u2014")+'</b></div>'+
   '<div><span>Entries</span><b>'+rows.length+'</b></div></div>'+
   '<div class="tblwrap"><table class="log" style="min-width:680px"><thead><tr><th>Date / time</th><th>What was recorded</th><th>By</th><th>Corrective action</th></tr></thead><tbody>'+
@@ -1022,7 +1022,7 @@ function renderManager(){
  const totalRows=show.length;show=show.slice(0,25);
  let body="",lastLoc="";
  show.forEach(({i,st})=>{const f=FORMS[i.code];
-  if(i.loc.name!==lastLoc){lastLoc=i.loc.name;body+='<tr class="grp"><td colspan="5">'+lastLoc+' · '+i.loc.unit+'</td></tr>'}
+  if(i.loc.name!==lastLoc){lastLoc=i.loc.name;body+='<tr class="grp"><td colspan="5">'+lastLoc+'</td></tr>'}
   const sid=st.live?(st.live.id||""):"";
   body+='<tr'+(sid?' data-rev="'+i.id+'" data-sid="'+sid+'" style="cursor:pointer"':'')+'><td class="l">'+f.code+'<small>'+L(f.title)+'</small></td>'+
    '<td><span class="tag t-'+({location:"loc",station:"sta",asset:"ast",trip:"trip"}[f.scope])+'">'+f.scope+'</span>'+(i.target?'<small>'+i.target+'</small>':'')+'</td>'+
@@ -1088,7 +1088,7 @@ async function boot(){
     therms:["T-1","T-2","T-3"],copies:{},chicken_stations:l.stations||[]})});
   rebuildInstances();
   locSel.innerHTML="";
-  LOCS.forEach(function(l){const o=document.createElement("option");o.value=l.id;o.textContent=l.name+" · "+l.unit;locSel.appendChild(o)});
+  LOCS.forEach(function(l){const o=document.createElement("option");o.value=l.id;o.textContent=l.name;locSel.appendChild(o)});
   if(!LOCS.some(function(l){return l.id===S.loc}))S.loc=LOCS[0].id;
   locSel.value=S.loc;fillStations();
   mgLoc.innerHTML='<option value="all">All locations ('+LOCS.length+')</option>'+LOCS.map(function(l){return'<option value="'+l.id+'">'+l.name+'</option>'}).join("");
