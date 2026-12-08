@@ -212,16 +212,13 @@ table.log tr:nth-child(even) td{background:rgba(0,0,0,.015)}
 .pf-box{grid-column:span 3;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:7px 10px;min-width:0}
 .pf-box.full{grid-column:1/-1}.pf-box.s5{grid-column:span 5}.pf-box.s2{grid-column:span 2}.pf-box.s8{grid-column:span 8}.pf-box.s4{grid-column:span 4}
 .pf b{font-weight:700}
-.pf i{font-style:normal;color:var(--mut)}
-.pf-box>b,.pf-box>i{font-size:11.5px;display:inline;margin-right:5px}
-.pf-box>i{font-size:10.5px}
+.pf-box>b{font-size:11.5px}
 .pf-box>em{display:block;font-style:normal;font-weight:800;font-size:15px;margin-top:3px;overflow-wrap:anywhere}
 .pf-box>em.blank{color:var(--mut);font-weight:600}
 .pf-box .cell{margin-top:5px;min-height:40px}
 
 .pf-title{text-align:center;margin:12px 0 10px}
 .pf-title h3{margin:0;color:var(--title);font-size:22px;font-weight:800;text-transform:uppercase;letter-spacing:-.01em;line-height:1.15}
-.pf-title span{display:block;color:var(--mut);font-size:12px;font-weight:700;text-transform:uppercase;margin-top:3px}
 
 .pf-therm{border:1px solid var(--rule);background:var(--zebra);padding:7px 10px;margin-bottom:12px;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;font-size:12px}
 .pf-therm b{text-transform:uppercase;font-size:11.5px}
@@ -234,7 +231,6 @@ table.log tr:nth-child(even) td{background:rgba(0,0,0,.015)}
 .pf th,.pf td{border:1px solid var(--rule);padding:3px;vertical-align:middle}
 .pf th{background:var(--card);text-align:center;vertical-align:bottom;padding:7px 4px;line-height:1.25}
 .pf th b{display:block;font-size:10.5px;text-transform:uppercase}
-.pf th i{display:block;font-size:9.5px;font-weight:500;text-transform:uppercase}
 .pf th.instr{font-size:10.5px;font-weight:600;vertical-align:middle;background:var(--zebra);line-height:1.4}
 .pf th.big{vertical-align:middle}
 .pf tbody tr.alt td{background:var(--zebra)}
@@ -261,7 +257,6 @@ table.log tr:nth-child(even) td{background:rgba(0,0,0,.015)}
 
 .pf .chips{display:flex;gap:3px;justify-content:center;flex-wrap:nowrap}
 .pf .chips .chip{min-height:46px;border-radius:7px;padding:3px 6px;font-size:11.5px;line-height:1.25;white-space:nowrap;color:var(--ink)}
-.pf .chips .chip small{display:block;font-size:9px;font-weight:500;opacity:.65}
 .pf .chips .chip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
 .pf .chips .chip.warn[aria-pressed=true]{background:var(--crim);border-color:var(--crim)}
 .pf .chips .chip.ok[aria-pressed=true]{background:var(--grn);border-color:var(--grn)}
@@ -279,12 +274,9 @@ table.log tr:nth-child(even) td{background:rgba(0,0,0,.015)}
 .tr-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.55fr) minmax(0,1fr)}
 .tr-col{border-right:1px solid var(--rule);padding:8px;min-width:0}.tr-col:last-child{border-right:0}
 .tr-col h6{margin:0 0 6px;font-size:10.5px;text-transform:uppercase}
-.tr-col h6 i{display:block;font-weight:500;font-size:9.5px}
 .pf .tr-col table th{border:0;padding:0 2px 4px}
 .tr-col td.leg{font-size:10.5px;font-weight:800;text-transform:uppercase;white-space:nowrap;padding:3px 6px}
-.tr-col td.leg i{display:block;font-weight:500;font-size:9.5px}
 .pf .tr-col label.box{display:flex;gap:9px;align-items:center;min-height:42px;border-bottom:1px solid var(--line-s);cursor:pointer;font-size:12.5px;font-weight:650;line-height:1.3}
-.tr-col label.box i{display:block;font-size:10px;font-weight:500}
 .tr-col input[type=checkbox]{width:23px;height:23px;accent-color:var(--teal);flex:none;margin:0}
 .tr-col.req{box-shadow:inset 0 0 0 2px var(--crim)}
 .tr-flag{color:var(--crim);font-weight:800;font-size:12px;margin-top:6px}
@@ -331,7 +323,7 @@ table.log tr:nth-child(even) td{background:rgba(0,0,0,.015)}
  .pf{padding:0 8px}.pf-foot{margin:0 -8px;padding-left:8px;padding-right:8px}
  .pf-box,.pf-box.s5,.pf-box.s2,.pf-box.s4,.pf-box.s8{grid-column:span 6}.pf-box.full{grid-column:1/-1}
  .pf-title h3{font-size:19px}
- .pf-box{padding:5px 8px}.pf-box>i{display:none}.pf-box>em{margin-top:1px;font-size:14px}
+ .pf-box{padding:5px 8px}.pf-box>em{margin-top:1px;font-size:14px}
  .pf-bar{padding:8px 0}.pf-head{margin-top:8px}
  .pf thead th:first-child,.pf tbody tr.row td:first-child{position:sticky;left:0;z-index:1;background:var(--card);box-shadow:2px 0 0 var(--rule)}
  .pf tbody tr.row.alt td:first-child{background:var(--zebra)}
@@ -949,8 +941,8 @@ function validate(f,sh){
  return (sh.rows||[]).some(r=>rowStarted(f,r))?null:es?"Nada todavía. Llena una fila primero.":"Nothing entered yet. Fill in a row first."}
 
 const q=v=>String(v==null?"":v).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
-// Paper forms print both languages. The chosen one leads.
-function bi(o){const a=L(o),b=S.lang==="es"?o.en:o.es;return'<b>'+a+'</b>'+(b&&b!==a?'<i>'+b+'</i>':'')}
+// One language at a time. The EN/ES switch in the header picks it.
+function bi(o){return'<b>'+L(o)+'</b>'}
 const PT=(en,es)=>T(en,es);
 function periodText(kind){const u=utahNow(),lc=S.lang==="es"?"es-US":"en-US",d=new Date(Date.UTC(u.y,u.m-1,u.d));
  if(kind==="month")return d.toLocaleDateString(lc,{timeZone:"UTC",month:"long",year:"numeric"});
@@ -981,7 +973,7 @@ function renderSheet(id){
  let h='<div class="pf"><div class="pf-bar"><button class="pf-back" id="backBtn">← '+(es?"Todos los registros":"All logs")+'</button>'+
   '<span class="pf-where"><b>'+i.loc.name+'</b>'+(i.target?" · "+i.target:"")+' · '+L(f.entry_cadence.label)+'</span><span class="pill '+st.pill+'">'+st.txt+'</span></div>';
  h+=paperHead(f,i,sh,st.live);
- h+='<div class="pf-title"><h3>'+L(f.title)+'</h3><span>'+(es?f.title.en:f.title.es)+'</span></div>';
+ h+='<div class="pf-title"><h3>'+L(f.title)+'</h3></div>';
  if(f.thermometers)h+='<div class="pf-therm"><b>'+(es?"Verificación del termómetro":"Thermometer verification")+'</b>'+i.loc.therms.map(t=>'<span>'+t+'</span>').join("")+'</div>';
  if(f.note&&!BANDS[f.code])h+='<p class="pf-note'+(f.layout==="cards"?" stop":"")+'">'+L(f.note)+'</p>';
  if(f.rule_note)h+='<p class="pf-note">'+L(f.rule_note)+'</p>';
@@ -1032,8 +1024,8 @@ function timeCell(k,v,ak,av,at,label){
   '<span class="ampm" role="group" aria-label="am pm">'+["am","pm"].map(x=>'<button '+at+' data-k="'+ak+'" data-v="'+x+'" aria-pressed="'+(av===x)+'">'+x+'</button>').join("")+'</span></span>'}
 function fieldCell(col,r,idx,kk){
  const k=kk||col.key,v=r[k]==null?"":r[k],label=col.label?L(col.label):L(PT("Corrective action","Acción correctiva"));
- if(col.type==="choice")return'<div class="chips">'+col.options.map(o=>{const other=S.lang==="es"?o.en:o.es;
-  return'<button class="chip'+(o.tone?" "+o.tone:"")+'" data-i="'+idx+'" data-k="'+k+'" data-v="'+o.v+'" aria-pressed="'+(v===o.v)+'">'+L(o)+(other&&other!==L(o)?'<small>'+other+'</small>':'')+'</button>'}).join("")+'</div>';
+ if(col.type==="choice")return'<div class="chips">'+col.options.map(o=>{
+  return'<button class="chip'+(o.tone?" "+o.tone:"")+'" data-i="'+idx+'" data-k="'+k+'" data-v="'+o.v+'" aria-pressed="'+(v===o.v)+'">'+L(o)+'</button>'}).join("")+'</div>';
  if(col.type==="time_ampm"){const ak=ampmKey(k);
   return timeCell(k,v,ak,r[ak]||nowStamp().ampm,'data-i="'+idx+'"',label)}
  const reading=col.type==="temp_f"||col.type==="number";
@@ -1101,8 +1093,8 @@ function tripFlag(f,it,p){const stg=f.stages[p==="dep"?0:1];
  if(!badVal(stg,it[p+"_temp"]))return"";
  return p==="dep"?(S.lang==="es"?"No transportar: 42–134°F":"Do not transport: 42–134°F"):(S.lang==="es"?"Fuera de rango al llegar":"Out of range on arrival")}
 function renderCards(f,sh){
- const boxes=(it,i,key,spec)=>'<h6>'+bi(spec.label)+'</h6>'+spec.options.map(o=>{const other=S.lang==="es"?o.en:o.es;
-  return'<label class="box"><input type="checkbox" data-ci="'+i+'" data-cbox="'+key+'" value="'+o.v+'"'+((it[key]||[]).includes(o.v)?" checked":"")+'><span>'+L(o)+'<i>'+other+'</i></span></label>'}).join("");
+ const boxes=(it,i,key,spec)=>'<h6>'+bi(spec.label)+'</h6>'+spec.options.map(o=>{
+  return'<label class="box"><input type="checkbox" data-ci="'+i+'" data-cbox="'+key+'" value="'+o.v+'"'+((it[key]||[]).includes(o.v)?" checked":"")+'><span>'+L(o)+'</span></label>'}).join("");
  return sh.items.map((it,i)=>{
   const text=(k,type,label,extra)=>'<input class="cell'+(type?" num":"")+(extra||"")+'" data-ci="'+i+'" data-ck2="'+k+'" value="'+q(it[k])+'" aria-label="'+q(label)+'" autocomplete="off"';
   const leg=(p,n)=>{const stg=f.stages[n],bad=badVal(stg,it[p+"_temp"]),lab=L(stg.label);
