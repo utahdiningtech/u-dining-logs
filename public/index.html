@@ -1742,8 +1742,12 @@ function renderManager(){
  const group=groups.find(g=>g[0]===S.filter);
  kpiEl.innerHTML=groups.map(([k,t,cls,test])=>'<button class="'+cls+'" data-f="'+k+'" aria-pressed="'+(S.filter===k)+'"><b>'+stats.filter(test).length+'</b><span>'+t+'</span></button>').join("");
  document.querySelectorAll("#mgKpi [data-f]").forEach(b=>b.onclick=()=>{S.filter=S.filter===b.dataset.f?"all":b.dataset.f;S.limit=25;renderManager()});
- let show=stats.filter(group?group[3]:x=>x.st.s!=="verified");
- headEl.innerHTML='<span>'+(group?group[1]:"All open logs")+' \u00b7 '+show.length+'</span>'+(group?'<button class="btn quiet" id="mgAll">Show all open</button>':'');
+ let show=stats.filter(group?group[3]:x=>x.st.live&&(x.st.live.entries||0)>0&&x.st.live.status!=="verified");
+ const behind=stats.filter(x=>["blocked","overdue","soon","flagged"].includes(x.st.s)).length;
+ headEl.innerHTML='<span>'+(group?group[1]:"Recorded today")+' \u00b7 '+show.length+'</span>'+
+  (group?'<button class="btn quiet" id="mgAll">Back to recorded</button>'
+       :(behind?'<button class="btn quiet" id="mgBehind">'+behind+' behind right now</button>':''));
+ if(!group&&document.getElementById("mgBehind"))document.getElementById("mgBehind").onclick=()=>{S.filter="attention";S.limit=25;renderManager()};
  if(group&&document.getElementById("mgAll"))document.getElementById("mgAll").onclick=()=>{S.filter="all";renderManager()};
  const rank={blocked:0,overdue:1,soon:2,flagged:3,ok:4,event:5,verified:6,none:7};
  show.sort((a,b)=>rank[a.st.s]-rank[b.st.s]||a.i.loc.name.localeCompare(b.i.loc.name));
@@ -1758,7 +1762,7 @@ function renderManager(){
    '<small>'+[i.target,L(f.entry_cadence.label),f.code,n?n+(n===1?" entry":" entries"):""].filter(Boolean).join(" \u00b7 ")+'</small></td>'+
    '<td class="end"><span class="pill '+st.pill+'">'+st.txt+'</span> <i>'+(sid?"\u203a":"")+'</i></td></tr>'});
  document.getElementById("mgTable").innerHTML='<tbody>'+(body||'<tr><td colspan="2" style="color:var(--mut)">'+
-   (group?"Nothing in this list.":"Everything is signed off. Nothing waits for you.")+'</td></tr>')+'</tbody>';
+   (group?"Nothing in this list.":"Nothing recorded yet today. Entries appear here as stations make them.")+'</td></tr>')+'</tbody>';
  document.querySelectorAll("#mgTable [data-rev]").forEach(tr=>{
   tr.onclick=()=>{S.review=tr.dataset.rev;S.revSheet=tr.dataset.sid;renderManager();window.scrollTo(0,0)};
   tr.onkeydown=e=>{if(e.key==="Enter")tr.onclick()}});
