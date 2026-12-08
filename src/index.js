@@ -386,6 +386,16 @@ async function api(req, env, url) {
           await env.DB.prepare(`UPDATE locations SET active = ?1 WHERE id = ?2`).bind(body.active ? 1 : 0, id).run();
           return ok({ ok: true });
         }
+        // One checkbox in the Settings grid.
+        if (body.form != null) {
+          const code = clean(body.form);
+          if (!code) return bad("form is required.");
+          await env.DB.prepare(body.used
+            ? `DELETE FROM location_forms_off WHERE location_id = ?1 AND form_code = ?2`
+            : `INSERT OR IGNORE INTO location_forms_off (location_id, form_code, turned_off_by) VALUES (?1, ?2, ?3)`
+          ).bind(...(body.used ? [id, code] : [id, code, user.email])).run();
+          return ok({ ok: true });
+        }
       }
 
       const name = clean(body.name), unit = clean(body.unit), stations = cleanList(body.stations);

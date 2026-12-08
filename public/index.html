@@ -379,24 +379,17 @@ tr.grp td{background:var(--line-s);font-weight:800;font-size:12px;letter-spacing
 .t-adm{background:var(--teal-l);color:var(--teal)}.t-pend{background:var(--amb-l);color:var(--amb)}
 
 .set{max-width:820px;margin:0 auto}
-.set-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .seg{display:inline-flex;gap:3px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px}
 .seg button{border:0;background:none;border-radius:9px;min-height:40px;padding:0 18px;font-size:14px;font-weight:700;color:var(--mut);cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--teal);color:#fff}
-.set-top>.btn{margin-left:auto}
 .rows{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .item{display:flex;align-items:center;gap:14px;width:100%;min-height:70px;padding:12px 16px;border:0;border-bottom:1px solid var(--line-s);background:none;text-align:left}
 .item:last-child{border-bottom:0}
-button.item{cursor:pointer}
-button.item:hover{background:var(--line-s)}
-.item .av{flex:none;width:40px;height:40px;border-radius:50%;background:var(--teal-l);color:var(--teal);display:flex;align-items:center;justify-content:center;font-weight:800;text-transform:uppercase}
 .item .tx{flex:1;min-width:0}
 .item b{display:block;font-size:15.5px;overflow-wrap:anywhere}
 .item small{display:block;color:var(--mut);font-size:12.5px;font-weight:600;margin-top:3px;overflow-wrap:anywhere}
-.item .go-ar{color:var(--mut);font-size:20px}
 details.removed{margin-top:16px}
 details.removed summary{cursor:pointer;color:var(--mut);font-size:13px;font-weight:700;padding:8px 2px}
-.empty{padding:34px 16px;text-align:center;color:var(--mut);font-weight:600}
 
 .edit{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 20px}
 .edit h3{margin:0;padding:20px 0 4px;font-size:20px;letter-spacing:-.01em}
@@ -425,10 +418,27 @@ details.removed summary{cursor:pointer;color:var(--mut);font-size:13px;font-weig
 .invite{background:var(--grn-l);border:1px solid var(--grn);border-radius:14px;padding:16px;margin-bottom:14px}
 .invite b{display:block;margin-bottom:4px}
 .invite code{display:block;font-size:12.5px;word-break:break-all;margin-bottom:12px}
+.set.wide{max-width:none}
+.grid{overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.grid table{border-collapse:separate;border-spacing:0;width:100%}
+.grid th,.grid td{border-bottom:1px solid var(--line-s);padding:10px 8px;text-align:center}
+.grid tbody tr:last-child>*{border-bottom:0}
+.grid thead th{font-size:11.5px;font-weight:600;color:var(--mut);vertical-align:bottom;min-width:92px;line-height:1.3}
+.grid thead th b{display:block;color:var(--ink);font-size:12px}
+.grid th:first-child{position:sticky;left:0;z-index:1;background:var(--card);text-align:left;min-width:230px;padding-left:16px;box-shadow:1px 0 0 var(--line)}
+.grid th small{display:block;color:var(--mut);font-size:12px;font-weight:600;margin-top:2px;overflow-wrap:anywhere}
+.grid input[type=checkbox]{width:22px;height:22px;accent-color:var(--teal);cursor:pointer}
+.grid input:disabled{cursor:default}
+.grid .na{color:var(--mut)}
+.grid .name{border:0;background:none;padding:0;color:var(--teal);font-size:15px;font-weight:800;cursor:pointer;text-align:left}
+.grid .name:hover{text-decoration:underline}
+.grid .addrow form{display:flex;gap:8px}
+.grid .addrow .btn{flex:none;white-space:nowrap}
+.grid .addrow .inp{flex:none;width:230px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:70;background:var(--teal-d);color:#fff;border-radius:12px;padding:13px 20px;font-size:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:min(92vw,480px)}
 .toast.bad{background:#a6192e}
 .toast[hidden]{display:none}
-@media(max-width:560px){.set-top>.btn{margin-left:0;width:100%}.seg{width:100%}.seg button{flex:1}.edit{padding:0 14px}.acts{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}}
+@media(max-width:560px){.grid th:first-child{min-width:170px;max-width:170px}.grid .addrow form{flex-direction:column}.grid .addrow .inp{width:100%}.edit{padding:0 14px}.acts{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}}
 </style>
 
 <style>
@@ -783,7 +793,7 @@ let toastTimer=null;
 function toast(msg,isBad){const t=document.getElementById("toast");
  t.textContent=msg==="network"?"No connection. Nothing was changed.":msg;t.className="toast"+(isBad?" bad":"");t.hidden=false;
  clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.hidden=true},4000)}
-const SET={tab:"loc",edit:null,users:[],locs:[],invite:null};
+const SET={edit:null,users:[],locs:[],invite:null};
 const plural=(n,w)=>n+" "+w+(n===1?"":"s");
 
 async function renderAdmin(){
@@ -796,43 +806,83 @@ async function renderAdmin(){
   document.getElementById("setRetry").onclick=renderAdmin;return}
  SET.users=us.users;SET.locs=ls.locations;paintSettings()}
 
+// Two checkbox grids. A location or a manager is a row, and the last row adds one.
 function paintSettings(){
  const host=document.getElementById("setBody");
  if(SET.edit){if(SET.edit.type==="loc")paintLocEditor(host);else paintUserEditor(host);return}
- const isLoc=SET.tab==="loc";
- const live=(isLoc?SET.locs:SET.users).filter(x=>x.active),gone=(isLoc?SET.locs:SET.users).filter(x=>!x.active);
- const locNames=ids=>SET.locs.filter(l=>l.active&&ids.indexOf(l.id)>=0).map(l=>l.name);
- const row=x=>{
-  if(isLoc){const n=SET.users.filter(u=>u.active&&u.role!=="admin"&&u.locations.indexOf(x.id)>=0).length;
-   return'<button class="item" data-edit="'+x.id+'"><span class="tx"><b>'+q(x.name)+'</b><small>'+
-    [x.unit?q(x.unit):"",plural(x.stations.length,"station"),plural(x.cold_units.length,"cooler"),plural(n,"manager"),x.off.length?plural(x.off.length,"form")+" off":""].filter(Boolean).join(" \u00b7 ")+
-    '</small></span><span class="go-ar">\u203a</span></button>'}
-  const names=locNames(x.locations);
-  return'<button class="item" data-edit="'+x.id+'"><span class="av">'+q((x.name||x.email).charAt(0))+'</span><span class="tx"><b>'+q(x.name)+
-   (x.role==="admin"?' <span class="tag t-adm">Admin</span>':'')+(x.has_password?'':' <span class="tag t-pend">Invite pending</span>')+'</b><small>'+q(x.email)+'</small><small>'+
-   (x.role==="admin"?"All locations":names.length?q(names.join(", ")):"No locations yet")+'</small></span><span class="go-ar">\u203a</span></button>'};
- host.innerHTML='<div class="set">'+inviteBox()+'<div class="set-top"><div class="seg">'+
-  '<button data-tab="loc" aria-pressed="'+isLoc+'">Locations ('+SET.locs.filter(l=>l.active).length+')</button>'+
-  '<button data-tab="ppl" aria-pressed="'+!isLoc+'">Managers ('+SET.users.filter(u=>u.active).length+')</button></div>'+
-  '<button class="btn go" id="setAdd">+ Add '+(isLoc?"location":"manager")+'</button></div>'+
-  '<div class="rows">'+(live.map(row).join("")||'<div class="empty">Nothing here yet.</div>')+'</div>'+
-  (gone.length?'<details class="removed"><summary>Removed ('+gone.length+')</summary><div class="rows">'+gone.map(x=>
-    '<div class="item"><span class="tx"><b>'+q(x.name)+'</b><small>'+q(isLoc?"Records are kept":x.email)+'</small></span><button class="btn quiet" data-restore="'+x.id+'">Restore</button></div>').join("")+'</div></details>':'')+'</div>';
- host.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{SET.tab=b.dataset.tab;paintSettings()});
- host.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openEditor(b.dataset.edit));
+ const locs=SET.locs.filter(l=>l.active),users=SET.users.filter(u=>u.active);
+ const box=(data,on,off,label)=>'<td><input type="checkbox" '+data+(on?' checked':'')+(off?' disabled':'')+' aria-label="'+q(label)+'"></td>';
+ // A cooler or wash-sink form cannot run until the location has one.
+ const needs=(l,c)=>{const t=c==="QAF-34"?"wash_station":FORMS[c].asset_type;
+  return t==="cold_unit"?(l.cold_units.length?"":"a cooler"):t==="wash_station"?(l.wash_stations.length?"":"a wash sink"):""};
+ const addRow=(id,type,ph,label,cols)=>'<tr class="addrow"><th scope="row"><form data-new="'+id+'" novalidate><input class="inp" id="'+id+'" type="'+type+'" maxlength="60" placeholder="'+ph+'" aria-label="'+ph+'"><button class="btn go">'+label+'</button></form></th><td colspan="'+cols+'"></td></tr>';
+ const removed=(list,path,sub)=>list.length?'<details class="removed"><summary>Removed ('+list.length+')</summary><div class="rows">'+list.map(x=>
+   '<div class="item"><span class="tx"><b>'+q(x.name)+'</b><small>'+q(sub(x))+'</small></span><button class="btn quiet" data-restore="'+x.id+'" data-path="'+path+'">Restore</button></div>').join("")+'</div></details>':'';
+
+ host.innerHTML='<div class="set wide">'+inviteBox()+
+  '<h2 class="sec">Locations <span>Clear a form that a location never fills in. Click a name to change its stations and coolers.</span></h2>'+
+  '<div class="grid"><table><thead><tr><th>Location</th>'+ORDER.map(c=>'<th scope="col"><b>'+c+'</b>'+FORMS[c].title.en+'</th>').join("")+'</tr></thead><tbody>'+
+   locs.map(l=>'<tr><th scope="row"><button class="name" data-edit="loc" data-id="'+l.id+'">'+q(l.name)+'</button><small>'+plural(l.stations.length,"station")+' · '+plural(l.cold_units.length,"cooler")+'</small></th>'+
+    ORDER.map(c=>{const n=needs(l,c);return n?'<td class="na" title="Add '+n+' first">–</td>':
+     box('data-fl="'+l.id+'" data-fc="'+c+'"',l.off.indexOf(c)<0,false,l.name+", "+FORMS[c].title.en)}).join("")+'</tr>').join("")+
+   addRow("newLoc","text","New location name","Add location",ORDER.length)+'</tbody></table></div>'+
+  removed(SET.locs.filter(l=>!l.active),"/admin/locations/",()=>"Records are kept")+
+
+  '<h2 class="sec">Manager access <span>Tick a location to let that manager see its forms. Click a name to change it.</span></h2>'+
+  '<div class="grid"><table><thead><tr><th>Manager</th>'+locs.map(l=>'<th scope="col"><b>'+q(l.name)+'</b></th>').join("")+'</tr></thead><tbody>'+
+   users.map(u=>{const admin=u.role==="admin";
+    return'<tr><th scope="row"><button class="name" data-edit="ppl" data-id="'+u.id+'">'+q(u.name)+'</button>'+
+     (admin?' <span class="tag t-adm">Admin</span>':'')+(u.has_password?'':' <span class="tag t-pend">Invite pending</span>')+'<small>'+q(u.email)+'</small></th>'+
+     locs.map(l=>box('data-u="'+u.id+'" data-l="'+l.id+'"',admin||u.locations.indexOf(l.id)>=0,admin,u.name+", "+l.name)).join("")+'</tr>'}).join("")+
+   addRow("newMgr","email","New manager email","Add manager",locs.length)+'</tbody></table></div>'+
+  removed(SET.users.filter(u=>!u.active),"/admin/users/",u=>u.email)+'</div>';
+
+ host.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openEditor(b.dataset.edit,b.dataset.id));
+ host.querySelectorAll("[data-fc]").forEach(cb=>cb.onchange=async function(){
+  const l=SET.locs.find(x=>x.id===cb.dataset.fl),code=cb.dataset.fc,used=cb.checked;
+  cb.disabled=true;
+  const r=await POST("/admin/locations/"+l.id,{form:code,used:used});
+  cb.disabled=false;
+  if(!r.ok){cb.checked=!used;toast(r.error,true);return}
+  l.off=l.off.filter(x=>x!==code);if(!used)l.off.push(code);
+  await gridSaved()});
+ host.querySelectorAll("[data-u]").forEach(cb=>cb.onchange=async function(){
+  const u=SET.users.find(x=>x.id===cb.dataset.u),id=cb.dataset.l;
+  const next=u.locations.filter(x=>x!==id);if(cb.checked)next.push(id);
+  // The save sends the whole list, so the row waits for it.
+  const row=host.querySelectorAll('[data-u="'+u.id+'"]');
+  row.forEach(x=>x.disabled=true);
+  const r=await POST("/admin/users/"+u.id,{locations:next});
+  row.forEach(x=>x.disabled=false);
+  if(!r.ok){cb.checked=!cb.checked;toast(r.error,true);return}
+  u.locations=next;await gridSaved()});
+ host.querySelectorAll("[data-new]").forEach(f=>f.onsubmit=async function(e){e.preventDefault();
+  const isLoc=f.dataset.new==="newLoc",input=f.querySelector("input"),btn=f.querySelector("button"),v=input.value.trim();
+  if(isLoc?!v:!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){toast(isLoc?"Give the location a name.":"Enter a valid email address.",true);input.focus();return}
+  btn.disabled=true;
+  const email=v.toLowerCase();
+  // A location must have a station, so a new one starts with "Kitchen".
+  const r=isLoc?await POST("/admin/locations",{name:v,unit:"",stations:["Kitchen"],cold_units:[],wash_stations:[],off:[]})
+   :await POST("/admin/users",{email:email,role:"manager",locations:[]});
+  if(!r.ok){btn.disabled=false;toast(r.error,true);return}
+  SET.invite=isLoc?null:{token:r.setup_token,label:"Send this one-time link to "+email+" to set a password."};
+  await settingsChanged(isLoc?"Location added.":"Manager added.");
+  if(!isLoc)window.scrollTo(0,0)});
  host.querySelectorAll("[data-restore]").forEach(b=>b.onclick=async function(){b.disabled=true;
-  const r=await POST((isLoc?"/admin/locations/":"/admin/users/")+b.dataset.restore,{active:true});
+  const r=await POST(b.dataset.path+b.dataset.restore,{active:true});
   if(!r.ok){b.disabled=false;toast(r.error,true);return}
   await settingsChanged("Restored.")});
- host.querySelector("#setAdd").onclick=()=>openEditor(null);
  wireInvite(host)}
 
-function openEditor(id){
+// A checkbox saves at once and leaves the grid where it is.
+async function gridSaved(){await loadConfig();S.live={};S.liveFor=null;toast("Saved.")}
+
+function openEditor(type,id){
  SET.invite=null;
- if(SET.tab==="loc"){const l=SET.locs.find(x=>x.id===id);
-  SET.edit={type:"loc",id:id,name:l?l.name:"",unit:l?l.unit||"":"",stations:l?l.stations.slice():[],cold_units:l?l.cold_units.slice():[],wash_stations:l?l.wash_stations.slice():[],off:l?l.off.slice():[],pending:{}}}
+ if(type==="loc"){const l=SET.locs.find(x=>x.id===id);
+  SET.edit={type:"loc",id:id,name:l.name,unit:l.unit||"",stations:l.stations.slice(),cold_units:l.cold_units.slice(),wash_stations:l.wash_stations.slice(),off:l.off.slice(),pending:{}}}
  else{const u=SET.users.find(x=>x.id===id);
-  SET.edit={type:"ppl",id:id,email:u?u.email:"",name:u?u.name:"",role:u?u.role:"manager",locations:u?u.locations.slice():[]}}
+  SET.edit={type:"ppl",id:id,email:u.email,name:u.name,role:u.role,locations:u.locations.slice()}}
  paintSettings();window.scrollTo(0,0)}
 function closeEditor(){SET.edit=null;paintSettings();window.scrollTo(0,0)}
 async function settingsChanged(msg){
@@ -857,26 +907,20 @@ function addTokens(d,key,text){String(text||"").split(",").map(x=>x.trim()).filt
  if(!d[key].some(y=>y.toLowerCase()===x.toLowerCase()))d[key].push(x)});d.pending[key]=""}
 
 function paintLocEditor(host){
- const d=SET.edit,others=SET.locs.filter(l=>l.active);
+ const d=SET.edit;
  const tokens=key=>d[key].map((x,n)=>'<span>'+q(x)+'<button type="button" data-drop="'+key+'" data-n="'+n+'" aria-label="Remove '+q(x)+'">\u00d7</button></span>').join("");
- host.innerHTML='<div class="set"><form class="edit" novalidate><h3>'+(d.id?"Edit location":"New location")+'</h3>'+
-  (!d.id&&others.length?'<div class="two"><label class="field">Copy the setup of another location (optional)<select class="inp" id="edCopy"><option value="">Start empty</option>'+
-    others.map(l=>'<option value="'+l.id+'"'+(d.from===l.id?' selected':'')+'>'+q(l.name)+'</option>').join("")+'</select></label></div>':'')+
+ host.innerHTML='<div class="set"><form class="edit" novalidate><h3>Edit location</h3>'+
   '<div class="two"><label class="field">Name<input class="inp" id="edName" maxlength="60" value="'+q(d.name)+'" placeholder="e.g. Kahlert Village"></label>'+
   '<label class="field">Unit number<input class="inp" id="edUnit" maxlength="60" value="'+q(d.unit)+'" placeholder="e.g. U-4102"></label></div>'+
   LISTS.map(([key,title,help,ph])=>'<fieldset><legend>'+title+'</legend><p class="help">'+help+'</p><div class="tokens" data-tokens="'+key+'">'+tokens(key)+'</div>'+
    '<div class="adder"><input class="inp" data-add="'+key+'" value="'+q(d.pending[key])+'" placeholder="'+ph+'" aria-label="Add to '+title+'"><button type="button" class="btn quiet" data-addbtn="'+key+'">Add</button></div></fieldset>').join("")+
-  '<fieldset><legend>Forms used here</legend><p class="help">Clear a form that this location never fills in.</p><div class="picks">'+
-   ORDER.map(c=>'<label class="pick"><input type="checkbox" data-form="'+c+'"'+(d.off.indexOf(c)<0?' checked':'')+'><span>'+FORMS[c].title.en+'<small>'+c+'</small></span></label>').join("")+'</div></fieldset>'+
   '<div class="acts"><div class="formerr" id="edErr" role="alert"></div>'+
-   (d.id?'<button type="button" class="btn danger" id="edRemove">Remove location</button>':'')+
-   '<span class="right"><button type="button" class="btn quiet" id="edCancel">Cancel</button><button class="btn go" id="edSave">'+(d.id?"Save changes":"Add location")+'</button></span></div></form></div>';
+   '<button type="button" class="btn danger" id="edRemove">Remove location</button>'+
+   '<span class="right"><button type="button" class="btn quiet" id="edCancel">Cancel</button><button class="btn go" id="edSave">Save changes</button></span></div></form></div>';
 
  const el=id=>document.getElementById(id);
  el("edName").oninput=e=>d.name=e.target.value;
  el("edUnit").oninput=e=>d.unit=e.target.value;
- if(el("edCopy"))el("edCopy").onchange=e=>{d.from=e.target.value;const l=SET.locs.find(x=>x.id===d.from);
-  ["stations","cold_units","wash_stations","off"].forEach(k=>d[k]=l?l[k].slice():[]);paintLocEditor(host)};
  const redraw=key=>{host.querySelector('[data-tokens="'+key+'"]').innerHTML=tokens(key)};
  const add=key=>{const i=host.querySelector('[data-add="'+key+'"]');addTokens(d,key,i.value);i.value="";redraw(key);i.focus()};
  host.querySelectorAll("[data-add]").forEach(i=>{i.oninput=()=>d.pending[i.dataset.add]=i.value;
@@ -884,16 +928,14 @@ function paintLocEditor(host){
  host.querySelectorAll("[data-addbtn]").forEach(b=>b.onclick=()=>add(b.dataset.addbtn));
  host.querySelectorAll("[data-tokens]").forEach(box=>box.onclick=e=>{const b=e.target.closest("[data-drop]");if(!b)return;
   d[b.dataset.drop].splice(+b.dataset.n,1);redraw(b.dataset.drop)});
- host.querySelectorAll("[data-form]").forEach(cb=>cb.onchange=()=>{const c=cb.dataset.form;
-  d.off=d.off.filter(x=>x!==c);if(!cb.checked)d.off.push(c)});
  el("edCancel").onclick=closeEditor;
  host.querySelector("form").onsubmit=async function(e){e.preventDefault();
   LISTS.forEach(([key])=>addTokens(d,key,d.pending[key]));
   LISTS.forEach(([key])=>{redraw(key);host.querySelector('[data-add="'+key+'"]').value=""});
   const btn=el("edSave");btn.disabled=true;
-  const r=await POST("/admin/locations"+(d.id?"/"+d.id:""),{name:d.name,unit:d.unit,stations:d.stations,cold_units:d.cold_units,wash_stations:d.wash_stations,off:d.off});
+  const r=await POST("/admin/locations/"+d.id,{name:d.name,unit:d.unit,stations:d.stations,cold_units:d.cold_units,wash_stations:d.wash_stations,off:d.off});
   if(!r.ok){btn.disabled=false;el("edErr").textContent=r.error==="network"?"No connection. Not saved.":r.error;return}
-  await settingsChanged(d.id?"Saved.":"Location added.")};
+  await settingsChanged("Saved.")};
  twoClick(el("edRemove"),"Click again to remove",async function(){
   const r=await POST("/admin/locations/"+d.id,{active:false});
   if(!r.ok){toast(r.error,true);return}
@@ -902,8 +944,8 @@ function paintLocEditor(host){
 function paintUserEditor(host){
  const d=SET.edit,u=SET.users.find(x=>x.id===d.id),self=!!u&&u.email===S.mgr.email,locs=SET.locs.filter(l=>l.active);
  const admin=d.role==="admin";
- host.innerHTML='<div class="set">'+inviteBox()+'<form class="edit" novalidate><h3>'+(d.id?"Edit manager":"New manager")+'</h3>'+
-  '<div class="two"><label class="field">Work email<input class="inp" id="edMail" type="email" value="'+q(d.email)+'"'+(d.id?' disabled':'')+' placeholder="name@compass-usa.com"></label>'+
+ host.innerHTML='<div class="set">'+inviteBox()+'<form class="edit" novalidate><h3>Edit manager</h3>'+
+  '<div class="two"><label class="field">Work email<input class="inp" type="email" value="'+q(d.email)+'" disabled></label>'+
   '<label class="field">Name<input class="inp" id="edName" maxlength="60" value="'+q(d.name)+'" placeholder="First and last name"></label></div>'+
   '<fieldset><legend>Access</legend><p class="help">'+(self?"You cannot change your own access.":admin?"An admin sees all locations and can change Settings.":"A manager reviews and signs sheets for the selected locations.")+'</p>'+
    '<div class="seg">'+[["manager","Manager"],["admin","Admin"]].map(([k,t])=>'<button type="button" data-role="'+k+'" aria-pressed="'+(d.role===k)+'"'+(self?' disabled':'')+'>'+t+'</button>').join("")+'</div></fieldset>'+
@@ -913,10 +955,9 @@ function paintUserEditor(host){
    (u&&!self?'<button type="button" class="btn danger" id="edRemove">Remove</button>':'')+
    (u&&!u.has_password&&u.setup_token?'<button type="button" class="btn quiet" id="edLink">Show invite link</button>':'')+
    (u&&u.has_password&&!self?'<button type="button" class="btn quiet" id="edReset">Reset password</button>':'')+
-   '<span class="right"><button type="button" class="btn quiet" id="edCancel">Cancel</button><button class="btn go" id="edSave">'+(d.id?"Save changes":"Add manager")+'</button></span></div></form></div>';
+   '<span class="right"><button type="button" class="btn quiet" id="edCancel">Cancel</button><button class="btn go" id="edSave">Save changes</button></span></div></form></div>';
 
  const el=id=>document.getElementById(id);
- if(!d.id)el("edMail").oninput=e=>d.email=e.target.value;
  el("edName").oninput=e=>d.name=e.target.value;
  host.querySelectorAll("[data-role]").forEach(b=>b.onclick=()=>{d.role=b.dataset.role;paintUserEditor(host)});
  host.querySelectorAll("[data-loc]").forEach(cb=>cb.onchange=()=>{const id=cb.dataset.loc;
@@ -926,15 +967,13 @@ function paintUserEditor(host){
  el("edCancel").onclick=()=>{SET.invite=null;closeEditor()};
  if(el("edLink"))el("edLink").onclick=()=>{SET.invite={token:u.setup_token,label:"Send this one-time link to "+u.email};paintUserEditor(host);window.scrollTo(0,0)};
  host.querySelector("form").onsubmit=async function(e){e.preventDefault();
-  const email=(d.email||"").trim().toLowerCase(),err=el("edErr"),btn=el("edSave");
-  if(!d.id&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){err.textContent="Enter a valid email address.";return}
+  const err=el("edErr"),btn=el("edSave");
   btn.disabled=true;
   const body={name:d.name,locations:d.locations};
   if(!self)body.role=d.role;
-  const r=await POST("/admin/users"+(d.id?"/"+d.id:""),d.id?body:Object.assign({email:email},body));
+  const r=await POST("/admin/users/"+d.id,body);
   if(!r.ok){btn.disabled=false;err.textContent=r.error==="network"?"No connection. Not saved.":r.error;return}
-  if(!d.id)SET.invite={token:r.setup_token,label:"Send this one-time link to "+email+" to set a password."};
-  await settingsChanged(d.id?"Saved.":"Manager added.")};
+  await settingsChanged("Saved.")};
  twoClick(el("edReset"),"Click again to reset",async function(){
   const r=await POST("/admin/users/"+d.id,{reset:true});
   if(!r.ok){toast(r.error,true);return}
