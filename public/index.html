@@ -109,15 +109,7 @@ h2.sec span{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px;
 .p-ok{background:var(--grn-l);color:var(--grn)}.p-ev{background:var(--vio-l);color:var(--vio)}
 .p-sign{background:var(--teal-l);color:var(--teal)}
 .p-un{background:var(--line-s);color:var(--mut)}
-#logTabs{display:flex;gap:8px;margin:18px 0 14px;flex-wrap:wrap}
-#logTabs button{background:var(--card);border:1px solid var(--line);color:var(--mut);border-radius:999px;
- padding:10px 17px;font-size:14.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:9px}
-#logTabs button:hover{border-color:var(--teal);color:var(--teal)}
-#logTabs button[aria-selected="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
-#logTabs .badge{background:var(--crim);color:#fff;border-radius:999px;font-size:12px;font-weight:800;padding:2px 8px;min-width:20px;text-align:center}
-#logTabs button[aria-selected="true"] .badge{background:rgba(255,255,255,.26)}
-#logTabs .badge.q{background:var(--line-s);color:var(--mut)}
-#logTabs button[aria-selected="true"] .badge.q{background:rgba(255,255,255,.26);color:#fff}
+#staGrid,#locGrid{margin-top:16px}
 </style>
 
 <style>
@@ -154,11 +146,10 @@ h2.sec span{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px;
     <select class="sel" id="locSel" style="display:none"></select>
     <span class="unitTag" id="lockBar"></span>
     <label class="sellab" style="display:none">Station <select class="sel" id="staSel"></select></label>
-    <div class="net" id="netBtn"><span class="dot"></span><span id="netTxt">Online · synced</span></div>
+    <div class="net" id="netBtn"><span class="dot"></span><span id="netTxt">Online</span></div>
   </div>
   <div id="flash"></div>
   <div id="stationHome">
-    <div id="logTabs"></div>
     <div class="grid" id="staGrid"></div>
     <div class="grid loc-logs" id="locGrid"></div>
   </div>
@@ -182,36 +173,11 @@ h2.sec span{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px;
 .meta span{display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:700}
 .meta b{font-size:14px;font-weight:700}
 .cad{padding:9px 13px;background:var(--teal-l);border-bottom:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--teal);display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-.therm{background:var(--line-s);border-bottom:1px solid var(--line);padding:10px 13px}
-.therm h4{margin:0 0 6px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
-.therm b{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:5px 10px;font-size:13px;margin-right:6px;display:inline-block}
-.note{padding:10px 13px;background:var(--crim-l);color:var(--crim);font-size:13px;font-weight:700;border-bottom:1px solid var(--line)}
 .tblwrap{overflow-x:auto}
 table.log{border-collapse:collapse;width:100%;min-width:620px}
 table.log th{background:var(--line-s);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);padding:9px 8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:bottom}
 table.log td{border-bottom:1px solid var(--line-s);padding:3px 5px}
 table.log tr:nth-child(even) td{background:rgba(0,0,0,.015)}
-/* Every cell that takes input looks like it takes input. A borderless grid
-   reads fine with a mouse and reads as blank paper on a tablet, and an
-   assistant in gloves will not go hunting for an invisible field. */
-.cell{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:7px;
- padding:10px 8px;font-size:15px;font-weight:600;min-height:44px}
-.cell::placeholder{color:var(--mut);opacity:.55;font-weight:600}
-.cell:hover{border-color:var(--mut)}
-.cell:focus{outline:0;border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-l);background:var(--card)}
-.cell.num{text-align:center;font-variant-numeric:tabular-nums}
-.cell.bad{background:var(--crim-l);border-color:var(--crim);color:var(--crim)}
-.cell.good{color:var(--grn)}
-td.req .cell{border-color:var(--crim);background:var(--crim-l)}
-.ampm{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-left:3px}
-.ampm button{border:0;background:transparent;padding:7px 6px;font-size:11px;font-weight:800;color:var(--mut);cursor:pointer}
-.ampm button[aria-pressed=true]{background:var(--teal);color:#fff}
-.chips{display:flex;gap:4px;flex-wrap:wrap}
-.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;color:var(--mut);white-space:nowrap}
-.chip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
-.chip.warn[aria-pressed=true]{background:var(--crim);border-color:var(--crim)}
-.chip.ok[aria-pressed=true]{background:var(--grn);border-color:var(--grn)}
-.rowflag{font-size:10.5px;font-weight:800;color:var(--crim);white-space:nowrap;margin-top:3px}
 .sh-foot{padding:12px 13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);background:var(--line-s)}
 .sh-foot .msg{font-size:13px;font-weight:700;color:var(--mut)}
 .sh-foot .msg.bad{color:var(--crim)}
@@ -223,28 +189,156 @@ td.req .cell{border-color:var(--crim);background:var(--crim-l)}
 .sigline{border-bottom:1.5px solid var(--line);min-height:30px;display:flex;align-items:flex-end;padding-bottom:4px;font-size:16px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sigline.blank{border-bottom-style:dashed;color:var(--mut);font-size:13px;font-weight:600}
 .sigline.done{border-bottom-color:var(--grn);color:var(--grn);font-family:Georgia,"Times New Roman",serif;font-style:italic}
-.card-item{border:1px solid var(--line);border-radius:var(--rad);margin:12px 13px;overflow:hidden}
-.card-item h5{margin:0;background:var(--line-s);padding:9px 12px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
-.leg{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px;padding:12px}
-.leg label{display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:700;margin-bottom:4px}
-.boxg{display:flex;flex-direction:column;gap:4px}
-.boxg label{display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;margin:0}
-.boxg input{width:19px;height:19px;accent-color:var(--teal);margin:0;flex:none}
+.rowflag{font-size:10.5px;font-weight:800;color:var(--crim);white-space:nowrap;margin-top:3px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;color:var(--mut);white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
 .inp{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:10px 12px;font-size:14px;font-weight:600;min-width:140px}
-/* checklist layout */
-.ckgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:0}
-.ckcol{border-right:1px solid var(--line-s);padding:12px 14px}
-.ckcol h6{margin:0 0 9px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);font-weight:800}
-.ckrow{display:flex;gap:9px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line-s);font-size:13.5px;font-weight:600;cursor:pointer}
-.ckrow input{width:21px;height:21px;accent-color:var(--grn);flex:none;margin:0}
-.ckrow.bad{color:var(--crim)}
-.ckrow button{margin-left:auto;border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:11px;font-weight:800;padding:4px 8px;color:var(--mut);cursor:pointer}
+</style>
+
+<style>
+/* ---------- entry sheet: the paper form, on a screen ---------- */
+.entry-open>.bar,.entry-open #flash{display:none}
+.pf{--rule:#b4c3c8;--zebra:#f6f8f8;--title:#1d5878;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px rgba(16,35,42,.07);padding:0 14px}
+@media (prefers-color-scheme:dark){.pf{--rule:#3f5f6a;--zebra:#15303a;--title:#9bd0e8}}
+.pf button{touch-action:manipulation}
+.pf :focus-visible,.numpad button:focus-visible{outline:3px solid #447eb4;outline-offset:1px}
+.pf-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line-s)}
+.pf-back{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:9px;padding:0 14px;font-weight:700;cursor:pointer}
+.pf-where{font-size:13px;color:var(--mut);font-weight:600;flex:1;min-width:150px}
+.pf-where b{color:var(--ink)}
+.pf-bar .pill{font-size:12px;padding:6px 11px}
+
+.pf-head{display:grid;grid-template-columns:repeat(12,1fr);border-top:1px solid var(--rule);border-left:1px solid var(--rule);margin-top:14px}
+.pf-box{grid-column:span 3;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:7px 10px;min-width:0}
+.pf-box.full{grid-column:1/-1}.pf-box.s5{grid-column:span 5}.pf-box.s2{grid-column:span 2}.pf-box.s8{grid-column:span 8}.pf-box.s4{grid-column:span 4}
+.pf b{font-weight:700}
+.pf i{font-style:normal;color:var(--mut)}
+.pf-box>b,.pf-box>i{font-size:11.5px;display:inline;margin-right:5px}
+.pf-box>i{font-size:10.5px}
+.pf-box>em{display:block;font-style:normal;font-weight:800;font-size:15px;margin-top:3px;overflow-wrap:anywhere}
+.pf-box>em.blank{color:var(--mut);font-weight:600}
+.pf-box .cell{margin-top:5px;min-height:40px}
+
+.pf-title{text-align:center;margin:12px 0 10px}
+.pf-title h3{margin:0;color:var(--title);font-size:22px;font-weight:800;text-transform:uppercase;letter-spacing:-.01em;line-height:1.15}
+.pf-title span{display:block;color:var(--mut);font-size:12px;font-weight:700;text-transform:uppercase;margin-top:3px}
+
+.pf-therm{border:1px solid var(--rule);background:var(--zebra);padding:7px 10px;margin-bottom:12px;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;font-size:12px}
+.pf-therm b{text-transform:uppercase;font-size:11.5px}
+.pf-therm span{background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:4px 12px;font-weight:700;font-size:13px}
+.pf-note{font-size:13px;font-weight:700;margin:0 0 10px;padding:8px 11px;border-left:4px solid var(--rule);background:var(--zebra)}
+.pf-note.stop{border-left-color:var(--crim);color:var(--crim);background:var(--crim-l)}
+
+.pf .tblwrap{overflow-x:auto;overscroll-behavior-x:contain}
+.pf table{border-collapse:collapse;width:100%}
+.pf th,.pf td{border:1px solid var(--rule);padding:3px;vertical-align:middle}
+.pf th{background:var(--card);text-align:center;vertical-align:bottom;padding:7px 4px;line-height:1.25}
+.pf th b{display:block;font-size:10.5px;text-transform:uppercase}
+.pf th i{display:block;font-size:9.5px;font-weight:500;text-transform:uppercase}
+.pf th.instr{font-size:10.5px;font-weight:600;vertical-align:middle;background:var(--zebra);line-height:1.4}
+.pf th.big{vertical-align:middle}
+.pf tbody tr.alt td{background:var(--zebra)}
+.pf tbody tr.row:focus-within td{background:var(--teal-l)}
+.pf .gs{border-left:3px solid var(--rule)}
+.pf th.cur,.pf td.cur{box-shadow:inset 0 0 0 100px rgba(45,126,153,.12)}
+.pf th.cur b::after{content:"\25BC";display:block;font-size:8px;color:var(--teal)}
+
+/* every cell that takes input looks like it takes input */
+.pf .cell{width:100%;min-height:46px;border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:6px 6px;font-size:15px;font-weight:650;min-width:0}
+.pf .cell::placeholder{color:var(--mut);opacity:.55}
+.pf .cell:focus{outline:0;border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-l);background:var(--card)}
+.pf .cell.num{text-align:center;font-variant-numeric:tabular-nums}
+.pf .cell.bad{background:var(--crim-l);border:2px solid var(--crim);color:var(--crim)}
+.pf .cell.good{background:var(--grn-l);border-color:var(--grn);color:var(--grn)}
+.pf .w{display:flex;align-items:center;gap:2px}
+.pf .w-text .cell{min-width:96px}
+.pf .w-temp_f .cell{min-width:48px}.pf .w-number .cell{min-width:58px}.pf .w-date .cell{min-width:66px}.pf .w-initials .cell{min-width:44px;text-transform:uppercase}
+.pf .w-time .cell{min-width:52px;padding:6px 2px}
+.pf .u{font-size:10px;color:var(--mut);font-weight:700}
+.ampm{display:flex;flex-direction:column;flex:none;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--card)}
+.ampm button{border:0;background:transparent;width:28px;height:23px;padding:0;font-size:10.5px;font-weight:800;color:var(--mut);cursor:pointer}
+.ampm button[aria-pressed=true]{background:var(--teal);color:#fff}
+
+.pf .chips{display:flex;gap:3px;justify-content:center;flex-wrap:nowrap}
+.pf .chips .chip{min-height:46px;border-radius:7px;padding:3px 6px;font-size:11.5px;line-height:1.25;white-space:nowrap;color:var(--ink)}
+.pf .chips .chip small{display:block;font-size:9px;font-weight:500;opacity:.65}
+.pf .chips .chip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.pf .chips .chip.warn[aria-pressed=true]{background:var(--crim);border-color:var(--crim)}
+.pf .chips .chip.ok[aria-pressed=true]{background:var(--grn);border-color:var(--grn)}
+.pf td.req{box-shadow:inset 0 0 0 2px var(--crim)}
+.pf td.req .cell{background:var(--crim-l)}
+.pf tbody tr.fixrow td{background:var(--crim-l);padding:6px 8px}
+.pf tr.fixrow[hidden]{display:none}
+.pf tr.fixrow label{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:800;color:var(--crim);max-width:720px;position:sticky;left:8px}
+.pf tr.fixrow .cell{background:var(--card)}
+
+/* transport: one block per food item, laid out like QAF-27 */
+.tr-block{border:1px solid var(--rule);margin-bottom:14px}
+.tr-block:nth-of-type(even){background:var(--zebra)}
+.tr-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--rule);text-transform:uppercase;font-size:11.5px;font-weight:800;white-space:nowrap}
+.tr-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.55fr) minmax(0,1fr)}
+.tr-col{border-right:1px solid var(--rule);padding:8px;min-width:0}.tr-col:last-child{border-right:0}
+.tr-col h6{margin:0 0 6px;font-size:10.5px;text-transform:uppercase}
+.tr-col h6 i{display:block;font-weight:500;font-size:9.5px}
+.pf .tr-col table th{border:0;padding:0 2px 4px}
+.tr-col td.leg{font-size:10.5px;font-weight:800;text-transform:uppercase;white-space:nowrap;padding:3px 6px}
+.tr-col td.leg i{display:block;font-weight:500;font-size:9.5px}
+.pf .tr-col label.box{display:flex;gap:9px;align-items:center;min-height:42px;border-bottom:1px solid var(--line-s);cursor:pointer;font-size:12.5px;font-weight:650;line-height:1.3}
+.tr-col label.box i{display:block;font-size:10px;font-weight:500}
+.tr-col input[type=checkbox]{width:23px;height:23px;accent-color:var(--teal);flex:none;margin:0}
+.tr-col.req{box-shadow:inset 0 0 0 2px var(--crim)}
+.tr-flag{color:var(--crim);font-weight:800;font-size:12px;margin-top:6px}
+.tr-flag:empty{display:none}
+@media(max-width:900px){.tr-grid{grid-template-columns:1fr 1fr}.tr-col{border-bottom:1px solid var(--rule)}.tr-col:first-child{grid-column:1/-1;border-right:0}}
+@media(max-width:520px){.tr-grid{grid-template-columns:1fr}.tr-col{grid-column:1/-1;border-right:0}}
+
+/* equipment checklist */
+.ckgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:6px;align-items:start}
+.ckcol{border:1px solid var(--rule)}
+.ckcol h6{margin:0;padding:9px 11px;font-size:12px;text-transform:uppercase;border-bottom:1px solid var(--rule);color:var(--title)}
+.ckrow{display:flex;gap:11px;align-items:center;padding:4px 8px 4px 11px;min-height:50px;border-bottom:1px solid var(--line-s);font-size:14px;font-weight:600;cursor:pointer}
+.ckrow:nth-of-type(even){background:var(--zebra)}
+.ckrow span{flex:1}
+.ckrow input{width:26px;height:26px;accent-color:var(--grn);flex:none;margin:0}
+.ckrow.bad{color:var(--crim);background:var(--crim-l)}
+.ckrow button{min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:7px;font-size:12px;font-weight:800;padding:0 11px;color:var(--mut);cursor:pointer}
 .ckrow button[aria-pressed=true]{background:var(--crim);border-color:var(--crim);color:#fff}
-/* signoff rows */
-.signrows{padding:12px 13px;border-top:1px solid var(--line)}
-.signrows h6{margin:0 0 8px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+
+.signrows{border:1px solid var(--rule);padding:10px 12px;margin-top:12px}
+.signrows h6{margin:0 0 8px;font-size:11px;text-transform:uppercase}
 .srow{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:7px;font-size:13px;font-weight:700}
-.srow label{min-width:190px;color:var(--mut);font-weight:600}
+.srow>span{min-width:210px;color:var(--mut)}
+.pf .srow .cell{width:150px}
+
+.pf-legal{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:10.5px;color:var(--mut);padding:8px 0 10px}
+
+/* add row and submit stay in reach */
+.pf-foot{position:sticky;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);margin:0 -14px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-radius:0 0 14px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;box-shadow:0 -6px 16px rgba(16,35,42,.07)}
+.pf-foot .msg{flex:1;min-width:140px;font-size:13px;font-weight:700;color:var(--mut)}
+.pf-foot .msg.bad{color:var(--crim)}.pf-foot .msg.ok{color:var(--grn)}
+.pf-foot .btn{min-height:48px;font-size:14.5px;padding:0 18px}
+.pf-foot .btn.sv{min-width:170px;font-size:16px;margin-left:auto}
+
+/* number pad, touch screens only: has the minus key and leaves the sheet visible */
+.numpad{position:fixed;right:10px;bottom:84px;z-index:40;width:292px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px rgba(16,35,42,.28);padding:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.numpad[hidden]{display:none}
+.numpad p{grid-column:1/-1;margin:0 2px 2px;font-size:12px;font-weight:700;color:var(--mut)}
+.numpad button{min-height:52px;border:1px solid var(--line);background:var(--bg);border-radius:9px;font-size:22px;font-weight:700;cursor:pointer;touch-action:manipulation}
+.numpad button.next{grid-column:4;grid-row:3 / span 3;background:var(--teal);border-color:var(--teal);color:#fff;font-size:15px}
+
+@media(max-width:700px){
+ .entry-open~*{display:none}
+ .pf{padding:0 8px}.pf-foot{margin:0 -8px;padding-left:8px;padding-right:8px}
+ .pf-box,.pf-box.s5,.pf-box.s2,.pf-box.s4,.pf-box.s8{grid-column:span 6}.pf-box.full{grid-column:1/-1}
+ .pf-title h3{font-size:19px}
+ .pf-box{padding:5px 8px}.pf-box>i{display:none}.pf-box>em{margin-top:1px;font-size:14px}
+ .pf-bar{padding:8px 0}.pf-head{margin-top:8px}
+ .pf thead th:first-child,.pf tbody tr.row td:first-child{position:sticky;left:0;z-index:1;background:var(--card);box-shadow:2px 0 0 var(--rule)}
+ .pf tbody tr.row.alt td:first-child{background:var(--zebra)}
+ .pf-foot .msg{flex-basis:100%;order:-1}
+ .pf-foot .btn.sv{flex:1}
+ .numpad{left:8px;right:8px;width:auto;bottom:8px}
+}
 </style>
 
 <style>
@@ -322,6 +416,8 @@ table.fm tr:last-child td{border-bottom:0}
 <div id="setupOverlay" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:60;overflow:auto"></div>
 
 </div>
+
+<div class="numpad" id="numpad" hidden></div>
 
 <script>
 /* ============ 15 FORM DEFINITIONS ============ */
@@ -615,14 +711,14 @@ function POST(p,b){return API(p,{method:"POST",body:JSON.stringify(b||{})})}
 
 /* ============ STATE & NAV ============ */
 const S={view:"station",lang:"en",loc:"khv",sta:"Hot Line 1",open:null,online:true,sheets:{},signed:{},filter:"all",
- unlocked:false,staPicked:false,gateLoc:null,justSubmitted:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null,adm:null,tab:"station",unitOnly:false,
+ unlocked:false,staPicked:false,gateLoc:null,justSubmitted:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null,adm:null,unitOnly:false,
  live:{},rev:{id:null,sheet:null,entries:[]},revSheet:null,liveFor:null,liveBusy:false};
 try{if(localStorage.getItem("udl_lang")==="es")S.lang="es"}catch(e){}
 function L(o){return (o&&(o[S.lang]||o.en))||""}
 function loc(){return LOCS.find(l=>l.id===S.loc)}
 const views={station:"v-station",manager:"v-manager",admin:"v-admin"};
 const ADMIN="lakshminarasimha.ravipati@compass-usa.com";
-function go(v){S.view=v;Object.entries(views).forEach(([k,id])=>document.getElementById(id).classList.toggle("on",k===v));
+function go(v){if(v!=="station"&&typeof padHide==="function")padHide();S.view=v;Object.entries(views).forEach(([k,id])=>document.getElementById(id).classList.toggle("on",k===v));
  Object.keys(views).forEach(k=>{const a=document.getElementById("t-"+k);if(k===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
  if(location.hash.slice(1)!==v)location.hash=v;
  if(v==="manager")renderManager();if(v==="admin")renderAdmin()}
@@ -691,7 +787,7 @@ function paintHeader(){const t=HEAD[S.lang],el=id=>document.getElementById(id);
   el("acctBtn").textContent=name.charAt(0);el("acctName").textContent=name;el("acctMail").textContent=S.mgr.email}
  if(document.documentElement)document.documentElement.lang=S.lang}
 function setLang(l){S.lang=l;try{localStorage.setItem("udl_lang",l)}catch(e){}
- paintHeader();tick();renderAll()}
+ paintHeader();paintNet();tick();renderAll()}
 document.getElementById("langEn").onclick=()=>setLang("en");
 document.getElementById("langEs").onclick=()=>setLang("es");
 async function signOut(){await POST("/logout");
@@ -702,16 +798,9 @@ document.getElementById("acctOut").onclick=signOut;
 document.addEventListener("click",e=>{const a=document.getElementById("acct");if(a.open&&!a.contains(e.target))a.open=false});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")document.getElementById("acct").open=false});
 const netBtn=document.getElementById("netBtn");
-function paintNet(){netBtn.classList.toggle("off",!S.online);
- document.getElementById("netTxt").textContent=!S.online
-  ?(S.queue.length?"Offline · "+S.queue.length+" queued":"Offline · saved on device")
-  :(S.syncing?"Sending "+S.syncing+"…":"Online · synced")}
-netBtn.onclick=()=>{S.online=!S.online;
- if(S.online&&S.queue.length){const n=S.queue.length;S.syncing=n;paintNet();
-  setTimeout(()=>{S.queue=[];S.syncing=0;
-   S.flash="Back online — "+n+" queued "+(n>1?"entries were":"entry was")+" submitted automatically. Nothing to re-key.";
-   paintNet();renderStation()},900)}
- else paintNet()};
+function paintNet(){const off=navigator.onLine===false;netBtn.classList.toggle("off",off);
+ document.getElementById("netTxt").textContent=off?(S.lang==="es"?"Sin conexi\u00f3n":"Offline"):(S.lang==="es"?"En l\u00ednea":"Online")}
+window.addEventListener("online",paintNet);window.addEventListener("offline",paintNet);
 
 /* ============ STATION ============ */
 const locSel=document.getElementById("locSel"),staSel=document.getElementById("staSel");
@@ -780,8 +869,8 @@ function renderGate(){
     '<button data-st="__unit" class="unitpick">'+unitLbl+'<small>'+unitSub+'</small></button></div>'+
    '<button class="btn" id="sBack" style="margin-top:14px">← Different location</button></div>';
   g.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{
-   if(b.dataset.st==="__unit"){S.unitOnly=true;S.tab="unit"}
-   else{S.unitOnly=false;S.tab="station";S.sta=b.dataset.st;staSel.value=S.sta}
+   if(b.dataset.st==="__unit"){S.unitOnly=true}
+   else{S.unitOnly=false;S.sta=b.dataset.st;staSel.value=S.sta}
    S.staPicked=true;renderStation()});
   g.querySelector("#sBack").onclick=()=>{S.unlocked=false;S.gateLoc=null;renderStation()}}
  return true}
@@ -791,26 +880,14 @@ function renderStation(){
  const fl=document.getElementById("flash");
  if(S.flash){fl.innerHTML='<div class="flash">'+S.flash+'</div>';S.flash=null;setTimeout(()=>{if(fl)fl.innerHTML=""},7000)}
  const host=document.getElementById("sheetHost"),home=document.getElementById("stationHome");
- if(S.open){home.style.display="none";host.innerHTML=renderSheet(S.open);wireSheet()}
- else{host.innerHTML="";home.style.display="";
+ const body=document.getElementById("stationBody");
+ if(S.open){home.style.display="none";body.classList.add("entry-open");host.innerHTML=renderSheet(S.open);wireSheet()}
+ else{body.classList.remove("entry-open");padHide();host.innerHTML="";home.style.display="";
   const sta=INST.filter(i=>i.loc.id===S.loc&&i.target===S.sta&&FORMS[i.code].scope==="station");
   const others=INST.filter(i=>i.loc.id===S.loc&&FORMS[i.code].scope!=="station");
-  // A tab hides whatever is behind it, and a shared log nobody can see is a
-  // shared log nobody does. Each tab carries what is waiting on it: red for
-  // late, grey for simply not started yet.
-  const tally=function(list){let late=0,open=0;
-   list.forEach(function(i){const st=instStatus(i);
-    if(st.s==="overdue"||st.s==="blocked"||st.s==="soon"||st.s==="flagged")late++;
-    else if(st.s==="none")open++});
-   return{late:late,open:open}};
-  const tab=function(key,label,list){const t=tally(list),on=S.tab===key;
-   const b=t.late?'<span class="badge">'+t.late+' due</span>'
-        :(t.open?'<span class="badge q">'+t.open+'</span>':'');
-   return'<button data-tab="'+key+'" aria-selected="'+on+'">'+label+b+'</button>'};
-  document.getElementById("logTabs").innerHTML=S.unitOnly?"":
-   tab("station",S.sta,sta)+tab("unit",(S.lang==="en"?"Unit logs":"Registros de la unidad"),others);
-  document.querySelectorAll("#logTabs [data-tab]").forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;renderStation()});
-  const showSta=!S.unitOnly&&S.tab!=="unit";
+  // A station tablet shows its station's logs. Unit logs are their own choice
+  // on the "Which station" screen, reached with Switch.
+  const showSta=!S.unitOnly;
   const sg=document.getElementById("staGrid"),lg=document.getElementById("locGrid");
   sg.style.display=showSta?"":"none";lg.style.display=showSta?"none":"";
   sg.innerHTML=sta.slice().sort(byUrgency).map(card).join("")||'<p style="color:var(--mut);font-size:13px">No logs bound to this station.</p>';
@@ -818,15 +895,22 @@ function renderStation(){
   document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{S.open=b.dataset.open;renderStation();window.scrollTo(0,0)})}}
 
 /* ============ SHEET ENGINE ============ */
+// Each screen keeps the layout of its paper form. Typing never rebuilds the
+// table: paint() only moves the red marks, so the caret and the sideways scroll
+// stay where the person left them.
 function sheet(id){if(!S.sheets[id]){const i=INST.find(x=>x.id===id),f=FORMS[i.code];
  S.sheets[id]=f.layout==="cards"?{items:[{handling:[],corrective:[]}]}:f.layout==="checklist"?{ck:{},broken:{}}:{rows:[{},{},{},{},{},{}]}}
  return S.sheets[id]}
+// Unsent work survives a reload or a flat battery, until the day turns over.
+function keepDrafts(){try{localStorage.setItem("udl_drafts",JSON.stringify({day:periodKeyFor("day"),sheets:S.sheets}))}catch(e){}}
+try{const d=JSON.parse(localStorage.getItem("udl_drafts"));if(d&&d.day===periodKeyFor("day"))S.sheets=d.sheets}catch(e){}
 function badVal(col,v){if(v===""||v==null)return false;const n=parseFloat(v);if(isNaN(n))return false;
  if(col.band)return n<col.band[0]||n>col.band[1];
  if(col.danger_between)return n>col.danger_between[0]&&n<col.danger_between[1];
  if(col.equals!=null)return n!==col.equals;
  if(col.max!=null&&n>col.max)return true;if(col.min!=null&&n<col.min)return true;return false}
 function rowFlagged(f,r){
+ if(f.layout==="cards")return badVal(f.stages[0],r.dep_temp)||badVal(f.stages[1],r.arr_temp);
  if(f.layout==="slots"){for(let i=0;i<f.slots.length;i++)if(badVal(f.slot_field,r["s"+i]))return true;
   return (f.columns||[]).some(c=>badVal(c,r[c.key]))}
  let bad=false;(f.columns||[]).forEach(c=>{if(c.fail_when&&r[c.key]===c.fail_when)bad=true;
@@ -834,7 +918,6 @@ function rowFlagged(f,r){
   else if(badVal(c,r[c.key]))bad=true});return bad}
 function rowNeedsAction(f,r){return rowFlagged(f,r)&&!(r.corrective&&String(r.corrective).trim())}
 function has(v){return String(v==null?"":v).trim()!==""}
-function initialsKeys(f){const ks=[];[].concat(f.columns||[],f.trailing||[]).forEach(c=>{if(c.type==="initials")ks.push(c.key)});return ks}
 function rowStarted(f,r){const auto=!!r._auto;
  return Object.keys(r).some(function(k){
   if(k==="corrective"||k.charAt(0)==="_"||k.indexOf("ampm")===0)return false;
@@ -851,50 +934,74 @@ function prefillRows(f,sh){const cols=f.columns||[];
    // would read 1:46 pm back as 1:46 am
    if(hasTime){r.time=st.time;r.ampm=st.ampm}
    r._auto=true}})}
+const needsFix=(f,items)=>items.filter(it=>has(it.name)&&rowFlagged(f,it)&&!(it.corrective||[]).length).length;
+// Why Submit is not available, or null when it is.
+function blocker(f,sh){
+ const n=f.layout==="cards"?needsFix(f,sh.items):(sh.rows||[]).filter(r=>rowNeedsAction(f,r)).length;
+ if(n)return{bad:true,msg:"⚠ "+(S.lang==="es"?n+" fuera de rango. Falta la acción correctiva":n+" out of range. Corrective action required")};
+ const v=validate(f,sh);return v?{msg:v}:null}
 function validate(f,sh){
+ const es=S.lang==="es";
  if(f.layout==="checklist"){
   const n=Object.values(sh.ck||{}).filter(Boolean).length+Object.values(sh.broken||{}).filter(Boolean).length;
-  return n?null:"Nothing checked yet."}
- if(f.layout==="cards")return (sh.items||[]).some(x=>has(x.name))?null:"Add a food item first.";
- return (sh.rows||[]).some(r=>rowStarted(f,r))?null:"Nothing entered yet — fill in a row first."}
+  return n?null:es?"Nada marcado todavía.":"Nothing checked yet."}
+ if(f.layout==="cards")return (sh.items||[]).some(x=>has(x.name))?null:es?"Agrega un alimento primero.":"Add a food item first.";
+ return (sh.rows||[]).some(r=>rowStarted(f,r))?null:es?"Nada todavía. Llena una fila primero.":"Nothing entered yet. Fill in a row first."}
+
+const q=v=>String(v==null?"":v).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+// Paper forms print both languages. The chosen one leads.
+function bi(o){const a=L(o),b=S.lang==="es"?o.en:o.es;return'<b>'+a+'</b>'+(b&&b!==a?'<i>'+b+'</i>':'')}
+const PT=(en,es)=>T(en,es);
+function periodText(kind){const u=utahNow(),lc=S.lang==="es"?"es-US":"en-US",d=new Date(Date.UTC(u.y,u.m-1,u.d));
+ if(kind==="month")return d.toLocaleDateString(lc,{timeZone:"UTC",month:"long",year:"numeric"});
+ if(kind==="week")d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));
+ return d.toLocaleDateString(lc,{timeZone:"UTC",month:"short",day:"numeric",year:"numeric"})}
+
+function paperHead(f,i,sh,lv){
+ const ok=lv&&lv.status==="verified";
+ const box=(cls,label,value,blank)=>'<div class="pf-box '+cls+'">'+bi(label)+(value==null?'':'<em'+(blank?' class="blank"':'')+'>'+value+'</em>')+'</div>';
+ const verify=(a,b)=>box(a,PT("Manager Verification:","Verificación del Gerente:"),ok?"✓ "+(S.lang==="es"?"Verificado":"Verified"):"—",!ok)+
+  box(b,PT("Date Verified:","Fecha de Verificación:"),"—",true);
+ const per={day:PT("Date:","Fecha:"),week:PT("Week of:","Semana de:"),month:PT("Month:","Mes:")}[f.sheet_period];
+ if(f.header_fields){const h=sh.head||{};
+  const field=(cls,x)=>'<div class="pf-box '+cls+'">'+bi(x.label)+'<input class="cell" data-head="'+x.key+'" value="'+q(h[x.key])+'" aria-label="'+q(L(x.label))+'"></div>';
+  const[du,da,ru,ra]=f.header_fields;
+  return'<div class="pf-head">'+field("s5",du)+field("s5",ru)+box("s2",per,periodText(f.sheet_period))+field("s5",da)+field("s5",ra)+box("s2",PT("Unit:","Unidad:"),i.loc.name)+verify("s8","s4")+'</div>'}
+ // With a station or unit ID the five boxes share one row, so rows start higher.
+ const t=i.target?"s2":"";
+ let h='<div class="pf-head">'+box("",PT("Unit Name/Number:","Nombre de la Unidad/Número:"),i.loc.name+(i.loc.unit?" · "+i.loc.unit:""))+
+  box(t,per,periodText(f.sheet_period));
+ if(i.target)h+=box("",f.asset_label||PT("Station:","Estaci\u00f3n:"),i.target);
+ return h+verify(t,t)+'</div>'}
 
 function renderSheet(id){
- const i=INST.find(x=>x.id===id),f=FORMS[i.code],sh=sheet(id),l=i.loc,st=instStatus(i),lv=st.live;
+ const i=INST.find(x=>x.id===id),f=FORMS[i.code],sh=sheet(id),st=instStatus(i);
  prefillRows(f,sh);
- let h='<div class="sheet"><div class="sh-top"><div><div class="code">'+f.code+(f.src==="local"?" · LOCALLY MADE":"")+'</div><h3>'+L(f.title)+'</h3></div>'+
-  '<div class="sh-acts"><button class="btn pri" id="backBtn">← Back to all logs</button></div></div>';
- h+='<div class="meta"><div><span>Location</span><b>'+l.name+'</b></div>'+
-  '<div><span>Scope</span><b>'+({location:"Location",station:"Station",asset:"Equipment",trip:"Trip"}[f.scope])+(i.target?" · "+i.target:"")+'</b></div>'+
-  '<div><span>Sheet</span><b>'+periodKeyFor(f.sheet_period)+'</b></div>'+
-  '<div><span>Verification</span><b>'+(lv&&lv.status==="verified"?'✓ verified':'<span style="color:var(--mut)">Pending</span>')+'</b></div></div>';
- h+='<div class="cad"><span>Cadence: '+L(f.entry_cadence.label)+'</span><span class="pill '+st.pill+'">'+st.txt+'</span></div>';
- if(f.header_fields)h+='<div class="leg" style="border-bottom:1px solid var(--line)">'+f.header_fields.map(x=>'<div><label>'+L(x.label)+'</label><input class="inp" style="width:100%" placeholder="—"></div>').join("")+'</div>';
- if(f.thermometers)h+='<div class="therm"><h4>'+(S.lang==="en"?"Thermometer verification":"Verificación del termómetro")+'</h4>'+l.therms.map(t=>'<b>'+t+'</b>').join("")+'</div>';
- if(f.note)h+='<div class="note">'+L(f.note)+'</div>';
- if(f.rule_note)h+='<div class="note" style="background:var(--amb-l);color:var(--amb)">'+L(f.rule_note)+'</div>';
+ const es=S.lang==="es",locked=st.s==="verified";
+ let h='<div class="pf"><div class="pf-bar"><button class="pf-back" id="backBtn">← '+(es?"Todos los registros":"All logs")+'</button>'+
+  '<span class="pf-where"><b>'+i.loc.name+'</b>'+(i.target?" · "+i.target:"")+' · '+L(f.entry_cadence.label)+'</span><span class="pill '+st.pill+'">'+st.txt+'</span></div>';
+ h+=paperHead(f,i,sh,st.live);
+ h+='<div class="pf-title"><h3>'+L(f.title)+'</h3><span>'+(es?f.title.en:f.title.es)+'</span></div>';
+ if(f.thermometers)h+='<div class="pf-therm"><b>'+(es?"Verificación del termómetro":"Thermometer verification")+'</b>'+i.loc.therms.map(t=>'<span>'+t+'</span>').join("")+'</div>';
+ if(f.note&&!BANDS[f.code])h+='<p class="pf-note'+(f.layout==="cards"?" stop":"")+'">'+L(f.note)+'</p>';
+ if(f.rule_note)h+='<p class="pf-note">'+L(f.rule_note)+'</p>';
  h+= f.layout==="cards"?renderCards(f,sh):f.layout==="checklist"?renderChecklist(f,sh):f.layout==="slots"?renderSlots(f,sh):renderRows(f,sh);
- if(f.signoff==="roles")h+=renderRoleSignoff(f);
- const blocked=(sh.rows||[]).filter(r=>rowNeedsAction(f,r)).length;
- const vErr=blocked?null:validate(f,sh);
+ if(f.signoff==="roles")h+=renderRoleSignoff(f,sh);
+ h+='<div class="pf-legal"><span>'+(f.src==="local"?(es?"Formulario local":"Locally made form"):(es?"Consulte la hoja de instrucciones de este registro.":"Please refer to this log’s instruction sheet for standards and corrective actions."))+'</span><span>Form '+f.code+'</span></div>';
+ const b=locked?{msg:es?"Hoja firmada. Está cerrada.":"This sheet is signed and locked."}:blocker(f,sh);
  const sub=S.justSubmitted;S.justSubmitted=null;
- const msg=blocked?('⚠ '+blocked+' reading'+(blocked>1?'s':'')+' out of range — corrective action required')
-  :vErr?vErr:(sub||'Ready to submit');
- h+='<div class="sh-foot">'+(f.layout==="checklist"?'':'<button class="btn" id="addRow">+ Add '+(f.layout==="cards"?"food item":"row")+'</button>')+
-  '<div class="msg'+(blocked?' bad':(!vErr&&sub)?' ok':'')+'" id="footMsg">'+msg+'</div>'+
-  '<button class="btn sv" id="submitBtn" style="margin-left:auto"'+((blocked||vErr)?' disabled':'')+'>Submit</button></div></div>';
+ const msg=sub?sub.msg:b?b.msg:(es?"Listo para enviar":"Ready to submit");
+ h+='<div class="pf-foot">'+(f.layout==="checklist"?'':'<button class="btn" id="addRow">+ '+(f.layout==="cards"?(es?"Alimento":"Add food item"):(es?"Fila":"Add row"))+'</button>')+
+  '<div class="msg'+((sub?sub.bad:b&&b.bad)?' bad':sub?' ok':'')+'" id="footMsg" role="status"'+(sub?' data-result="1"':'')+'>'+msg+'</div>'+
+  '<button class="btn sv" id="submitBtn"'+(locked||b?' disabled':'')+'>'+(es?"Enviar":"Submit")+'</button></div></div>';
  return h}
 
 function nowStamp(now){const u=utahNow(now),ap=u.h<12?"am":"pm",h=u.h%12||12;
  return{date:u.m+"/"+String(u.d).padStart(2,"0"),
         time:h+":"+String(u.min).padStart(2,"0"),ampm:ap}}
-// Stamps the row the assistant is typing into, and writes straight to those two
-// inputs rather than re-rendering, which would take the caret out of the cell
-// they are mid-way through. Only the generic "date" and "time" columns get a
-// stamp: cook time, cooling start and expiry are not now.
 // Called when real content first lands in a row that is still showing an auto
-// stamp: the clock is read again and written straight into those two inputs,
-// not through a re-render, which would take the caret out of the cell being
-// typed in.
+// stamp: the clock is read again and written straight into those two inputs.
+// Only the generic "date" and "time" columns get a stamp here.
 function stampRow(f,sh,idx){const cols=f.columns||[],r=sh.rows[idx];
  if(!r||!r._auto)return false;
  const col=k=>cols.some(c=>c.key===k);
@@ -905,124 +1012,267 @@ function stampRow(f,sh,idx){const cols=f.columns||[],r=sh.rows[idx];
  if(col("time")){r.time=st.time;r.ampm=st.ampm;
   const el=document.querySelector('#sheetHost input[data-i="'+idx+'"][data-k="time"]');
   if(el)el.value=st.time;
-  document.querySelectorAll('#sheetHost .ampm button[data-i="'+idx+'"][data-k="ampm"]').forEach(function(b){
-   b.setAttribute("aria-pressed",String(b.dataset.v===r.ampm))})}
+  showAmpm(idx,"ampm",r.ampm)}
  return true}
+const ampmKey=k=>k==="time"?"ampm":"ampm_"+k;
+function showAmpm(idx,k,v){document.querySelectorAll('#sheetHost .ampm button[data-i="'+idx+'"][data-k="'+k+'"]').forEach(function(b){
+ b.setAttribute("aria-pressed",String(b.dataset.v===v))})}
+// A reading taken now gets its time beside it, if that cell is still empty.
+const TIME_FOR={cook_temp:"cook_time",t2_temp:"t2_time",t6_temp:"t6_time",hold_temp:"hold_time",temp2:"time2",temp3:"time3",final:"end_time"};
+function timeBeside(sh,idx,key){const tk=TIME_FOR[key],r=sh.rows[idx];
+ if(!tk||!has(r[key])||has(r[tk]))return;
+ const el=document.querySelector('#sheetHost input[data-i="'+idx+'"][data-k="'+tk+'"]');if(!el)return;
+ const st=nowStamp();r[tk]=st.time;r[ampmKey(tk)]=st.ampm;el.value=st.time;showAmpm(idx,ampmKey(tk),st.ampm)}
+// "930" typed on a keypad reads back as 9:30
+function tidyTime(v){const m=String(v).trim().match(/^(\d{1,2})[:.]?(\d{2})$/);
+ return m&&+m[1]<=12&&+m[2]<60&&+m[1]>0?+m[1]+":"+m[2]:v}
 
+function timeCell(k,v,ak,av,at,label){
+ return'<span class="w w-time"><input class="cell num" '+at+' data-k="'+k+'" data-time="1" value="'+q(v)+'" placeholder="--:--" inputmode="numeric" aria-label="'+q(label)+'">'+
+  '<span class="ampm" role="group" aria-label="am pm">'+["am","pm"].map(x=>'<button '+at+' data-k="'+ak+'" data-v="'+x+'" aria-pressed="'+(av===x)+'">'+x+'</button>').join("")+'</span></span>'}
 function fieldCell(col,r,idx,kk){
- const k=kk||col.key,v=r[k]==null?"":r[k];
- const bad=col.fail_when?(v===col.fail_when):badVal(col,v);
- if(col.type==="choice")return'<div class="chips">'+col.options.map(o=>'<button class="chip'+(o.tone?" "+o.tone:"")+'" data-i="'+idx+'" data-k="'+k+'" data-v="'+o.v+'" aria-pressed="'+(v===o.v)+'">'+L(o)+'</button>').join("")+'</div>';
- if(col.type==="time_ampm"){const ak=(k==="time"?"ampm":"ampm_"+k),av=r[ak]||"am";
-  return'<span style="display:inline-flex;align-items:center"><input class="cell num" style="width:68px" data-i="'+idx+'" data-k="'+k+'" value="'+v+'" placeholder="--:--" inputmode="numeric">'+
-   '<span class="ampm"><button data-i="'+idx+'" data-k="'+ak+'" data-v="am" aria-pressed="'+(av==="am")+'">AM</button><button data-i="'+idx+'" data-k="'+ak+'" data-v="pm" aria-pressed="'+(av==="pm")+'">PM</button></span></span>'}
- const num=["temp_f","number","date","initials"].includes(col.type);
- const w=col.type==="temp_f"?"62px":col.type==="initials"?"54px":col.type==="date"?"68px":col.type==="number"?"72px":"100%";
- const suf=col.type==="temp_f"?'<span style="font-size:11px;color:var(--mut);font-weight:700">°F</span>':col.suffix?'<span style="font-size:10px;color:var(--mut);font-weight:700">'+col.suffix+'</span>':"";
- return'<span style="display:inline-flex;align-items:center;gap:3px;'+(w==="100%"?"width:100%":"")+'"><input class="cell '+(num?"num ":"")+(bad?"bad":(v&&(col.max!=null||col.min!=null||col.equals!=null||col.band)?"good":""))+
-  '" style="width:'+w+'" data-i="'+idx+'" data-k="'+k+'" value="'+String(v).replace(/"/g,"&quot;")+'" placeholder="'+(col.type==="date"?"MM/DD":col.type==="initials"?"––":"")+'" inputmode="'+(num?"decimal":"text")+'">'+suf+'</span>'}
+ const k=kk||col.key,v=r[k]==null?"":r[k],label=col.label?L(col.label):L(PT("Corrective action","Acción correctiva"));
+ if(col.type==="choice")return'<div class="chips">'+col.options.map(o=>{const other=S.lang==="es"?o.en:o.es;
+  return'<button class="chip'+(o.tone?" "+o.tone:"")+'" data-i="'+idx+'" data-k="'+k+'" data-v="'+o.v+'" aria-pressed="'+(v===o.v)+'">'+L(o)+(other&&other!==L(o)?'<small>'+other+'</small>':'')+'</button>'}).join("")+'</div>';
+ if(col.type==="time_ampm"){const ak=ampmKey(k);
+  return timeCell(k,v,ak,r[ak]||nowStamp().ampm,'data-i="'+idx+'"',label)}
+ const reading=col.type==="temp_f"||col.type==="number";
+ const num=reading||col.type==="date"||col.type==="initials";
+ const bad=badVal(col,v),ruled=col.max!=null||col.min!=null||col.equals!=null||col.band||col.danger_between;
+ const suf=col.type==="temp_f"?'<span class="u">°F</span>':col.suffix?'<span class="u">'+col.suffix+'</span>':"";
+ return'<span class="w w-'+col.type+'"><input class="cell'+(num?" num":"")+(bad?" bad":has(v)&&ruled?" good":"")+'" data-i="'+idx+'" data-k="'+k+'"'+(reading?' data-reading="1"':'')+
+  ' value="'+q(v)+'" placeholder="'+(col.type==="date"?"MM/DD":col.type==="initials"?"––":"")+'" inputmode="'+(reading||col.type==="date"?"decimal":"text")+'" autocomplete="off" aria-label="'+q(label)+'">'+suf+'</span>'}
 
+// The instruction band printed above the columns on QAF-05.
+const BANDS={"QAF-05":[[1,PT("Instruction","Instrucción")],
+ [3,PT("Internal temps only. Must meet minimum cooking temp.","Solo temperaturas internas. Debe cumplir la temperatura mínima de cocción.")],
+ [1,PT("Cooling starts at 135°F.","El enfriamiento comienza a 135°F.")],
+ [3,PT("At 2 hours, at or below 70°F.","A las 2 horas, 70°F o menos.")],
+ [3,PT("At 6 total hours, at or below 41°F.","A las 6 horas en total, 41°F o menos.")],
+ [1,null]]};
+const GROUP_STARTS={"QAF-05":["cook_time","cool_start","t2_time","t6_time"],"LOC-CHICKEN":["hold_temp"]};
 function renderRows(f,sh){
- const G=f.groups||1;let th="";
- f.columns.forEach(c=>{if(!c.grouped)th+='<th>'+L(c.label)+'</th>'});
- for(let g=0;g<G;g++)f.columns.filter(c=>c.grouped).forEach(c=>{th+='<th>'+L(c.label)+(G>1?" "+(g+1):"")+'</th>'});
- if(f.corrective)th+='<th style="min-width:180px">'+L(f.corrective.label)+'</th>';
+ const G=f.groups||1,starts=GROUP_STARTS[f.code]||[],cols=[];
+ f.columns.forEach(c=>{if(!c.grouped)cols.push({c,k:c.key,gs:starts.indexOf(c.key)>=0})});
+ for(let g=0;g<G;g++)f.columns.filter(c=>c.grouped).forEach((c,n)=>cols.push({c,k:c.key+(g?g+1:""),gs:n===0}));
+ let head="";
+ const band=BANDS[f.code];
+ if(band)head+='<tr>'+band.map(([n,t])=>'<th class="instr"'+(n>1?' colspan="'+n+'"':'')+'>'+(t?L(t):'')+'</th>').join("")+'</tr>';
+ head+='<tr>'+cols.map(x=>'<th'+(x.gs?' class="gs"':'')+'>'+bi(x.c.label)+'</th>').join("")+(f.corrective?'<th class="gs">'+bi(f.corrective.label)+'</th>':'')+'</tr>';
+ const span=cols.length+(f.corrective?1:0);
+ // Receiving and chicken sheets have no corrective column, so one opens under
+ // a row that is out of range.
+ const under=!f.corrective&&f.columns.some(c=>c.on_fail);
  let body="";
- sh.rows.forEach((r,idx)=>{const need=rowNeedsAction(f,r);let tds="";
-  f.columns.forEach(c=>{if(!c.grouped)tds+='<td>'+fieldCell(c,r,idx)+'</td>'});
-  for(let g=0;g<G;g++)f.columns.filter(c=>c.grouped).forEach(c=>{tds+='<td>'+fieldCell(c,r,idx,c.key+(g?g+1:""))+'</td>'});
-  if(f.corrective)tds+='<td class="'+(need?"req":"")+'">'+fieldCell({key:"corrective",type:"text"},r,idx,"corrective")+(need?'<div class="rowflag">Required</div>':'')+'</td>';
-  body+='<tr>'+tds+'</tr>'});
- return'<div class="tblwrap"><table class="log"><thead><tr>'+th+'</tr></thead><tbody>'+body+'</tbody></table></div>'}
+ sh.rows.forEach((r,idx)=>{
+  body+='<tr class="row'+(idx%2?' alt':'')+'">'+cols.map(x=>'<td'+(x.gs?' class="gs"':'')+'>'+fieldCell(x.c,r,idx,x.k)+'</td>').join("")+
+   (f.corrective?'<td class="gs'+(rowNeedsAction(f,r)?" req":"")+'" data-fixcell="'+idx+'">'+fieldCell({key:"corrective",type:"text"},r,idx,"corrective")+'</td>':'')+'</tr>';
+  if(under)body+='<tr class="fixrow" data-fixrow="'+idx+'"'+(rowFlagged(f,r)?'':' hidden')+'><td colspan="'+span+'"><label>'+L(PT("Corrective action","Acción correctiva"))+
+   '<input class="cell" data-i="'+idx+'" data-k="corrective" value="'+q(r.corrective)+'"></label></td></tr>'});
+ return'<div class="tblwrap"><table><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'}
 
 function renderSlots(f,sh){
- let th=f.columns.map(c=>'<th>'+L(c.label)+'</th>').join("");
- th+=f.slots.map(s=>'<th style="text-align:center">'+s+'</th>').join("");
- th+=(f.trailing||[]).map(c=>'<th'+(c.key==="corrective"?' style="min-width:160px"':'')+'>'+L(c.label)+'</th>').join("");
+ const trail=f.trailing||[],now=nowH();
+ let cur=0;f.slots.forEach((s,n)=>{if(parseT(s)<=now+.5)cur=n});
+ const mark=n=>n===cur?' class="cur"':'';
+ let head='<tr><th class="big" colspan="'+f.columns.length+'"><b>'+L(PT("Time","Hora"))+' →</b></th>'+
+  f.slots.map((s,n)=>'<th'+mark(n)+'><b>'+s+'</b></th>').join("")+
+  trail.map(c=>'<th rowspan="2">'+bi(c.label)+'</th>').join("")+'</tr>'+
+  '<tr>'+f.columns.map(c=>'<th>'+bi(c.label)+'</th>').join("")+'<th colspan="'+f.slots.length+'">'+bi(PT("Internal temperature","Temperatura interna"))+'</th></tr>';
  let body="";
- sh.rows.forEach((r,idx)=>{const need=rowNeedsAction(f,r);
+ sh.rows.forEach((r,idx)=>{
   let tds=f.columns.map(c=>'<td>'+fieldCell(c,r,idx)+'</td>').join("");
-  for(let s=0;s<f.slots.length;s++)tds+='<td>'+fieldCell(f.slot_field,r,idx,"s"+s)+'</td>';
-  tds+=(f.trailing||[]).map(c=>'<td class="'+(c.key==="corrective"&&need?"req":"")+'">'+fieldCell(c,r,idx)+(c.key==="corrective"&&need?'<div class="rowflag">Required</div>':'')+'</td>').join("");
-  body+='<tr>'+tds+'</tr>'});
- return'<div class="tblwrap"><table class="log" style="min-width:'+(560+f.slots.length*78)+'px"><thead><tr>'+th+'</tr></thead><tbody>'+body+'</tbody></table></div>'}
+  for(let s=0;s<f.slots.length;s++)tds+='<td'+mark(s)+'>'+fieldCell(f.slot_field,r,idx,"s"+s)+'</td>';
+  tds+=trail.map(c=>c.key==="corrective"?'<td'+(rowNeedsAction(f,r)?' class="req"':'')+' data-fixcell="'+idx+'">'+fieldCell(c,r,idx)+'</td>':'<td>'+fieldCell(c,r,idx)+'</td>').join("");
+  body+='<tr class="row'+(idx%2?' alt':'')+'">'+tds+'</tr>'});
+ return'<div class="tblwrap"><table><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'}
 
 function renderChecklist(f,sh){
  return'<div class="ckgrid">'+f.groups_ck.map((g,gi)=>'<div class="ckcol"><h6>'+L(g.name)+'</h6>'+
   g.items.map((it,ii)=>{const k=gi+"-"+ii,on=!!sh.ck[k],br=!!sh.broken[k];
    return'<label class="ckrow'+(br?" bad":"")+'"><input type="checkbox" data-ck="'+k+'"'+(on?" checked":"")+'><span>'+it+'</span>'+
-    '<button data-br="'+k+'" aria-pressed="'+br+'">Broken</button></label>'}).join("")+'</div>').join("")+'</div>'}
+    '<button data-br="'+k+'" aria-pressed="'+br+'">'+(S.lang==="es"?"Roto":"Broken")+'</button></label>'}).join("")+'</div>').join("")+'</div>'}
 
-function renderRoleSignoff(f){
- return'<div class="signrows"><h6>Sign-off</h6>'+f.signoff_roles.map(r=>
-  '<div class="srow"><label>'+r+'</label>'+f.signoff_phases.map(p=>'<input class="inp" style="min-width:120px" placeholder="'+p+'">').join("")+'</div>').join("")+'</div>'}
+function renderRoleSignoff(f,sh){const v=sh.roles||{};
+ return'<div class="signrows"><h6>'+(S.lang==="es"?"Firmas":"Sign-off")+'</h6>'+f.signoff_roles.map((r,a)=>
+  '<div class="srow"><span>'+r+'</span>'+f.signoff_phases.map((p,b)=>'<input class="cell" data-role="'+a+"-"+b+'" value="'+q(v[a+"-"+b])+'" placeholder="'+p+'" aria-label="'+r+" "+p+'">').join("")+'</div>').join("")+'</div>'}
 
+function tripFlag(f,it,p){const stg=f.stages[p==="dep"?0:1];
+ if(!badVal(stg,it[p+"_temp"]))return"";
+ return p==="dep"?(S.lang==="es"?"No transportar: 42–134°F":"Do not transport: 42–134°F"):(S.lang==="es"?"Fuera de rango al llegar":"Out of range on arrival")}
 function renderCards(f,sh){
- return sh.items.map((it,i)=>{const dep=f.stages[0],arr=f.stages[1];
-  const dB=badVal(dep,it.dep_temp),aB=badVal(arr,it.arr_temp);
-  return'<div class="card-item"><h5>Food item '+(i+1)+'</h5><div class="leg">'+
-   '<div style="grid-column:1/-1"><label>Food item</label><input class="inp" style="width:100%" data-ci="'+i+'" data-ck2="name" value="'+(it.name||"")+'" placeholder="e.g. Hot catering — roasted vegetables"></div>'+
-   ['dep','arr'].map((p,pi)=>{const stg=f.stages[pi],bad=pi?aB:dB;
-    return'<div><label>'+L(stg.label)+' — time / temp / init</label><span style="display:flex;gap:5px">'+
-     '<input class="cell num" style="width:68px;border-color:var(--line)" data-ci="'+i+'" data-ck2="'+p+'_time" value="'+(it[p+"_time"]||"")+'" placeholder="--:--">'+
-     '<input class="cell num '+(bad?"bad":it[p+"_temp"]?"good":"")+'" style="width:68px;border-color:var(--line)" data-ci="'+i+'" data-ck2="'+p+'_temp" value="'+(it[p+"_temp"]||"")+'" placeholder="°F">'+
-     '<input class="cell num" style="width:50px;border-color:var(--line)" data-ci="'+i+'" data-ck2="'+p+'_init" value="'+(it[p+"_init"]||"")+'" placeholder="––"></span>'+
-     (bad?'<div class="rowflag">'+(pi?"Out of range on arrival":"Do not transport — 42–134°F")+'</div>':'')+'</div>'}).join("")+
-   '<div><label>'+L(f.handling.label)+'</label><div class="boxg">'+f.handling.options.map(o=>
-     '<label><input type="checkbox" data-ci="'+i+'" data-cbox="handling" value="'+o.v+'"'+((it.handling||[]).includes(o.v)?" checked":"")+'><span>'+L(o)+'</span></label>').join("")+'</div></div>'+
-   '<div><label>'+L(f.corrective_box.label)+'</label><div class="boxg">'+f.corrective_box.options.map(o=>
-     '<label><input type="checkbox" data-ci="'+i+'" data-cbox="corrective" value="'+o.v+'"'+((it.corrective||[]).includes(o.v)?" checked":"")+'><span>'+L(o)+'</span></label>').join("")+'</div></div>'+
-   '<div><label>Time used / discarded</label><input class="inp" style="width:100%" data-ci="'+i+'" data-ck2="used" value="'+(it.used||"")+'" placeholder="--:--"></div>'+
-   '<div><label>Manager initial</label><input class="inp" style="width:100%" data-ci="'+i+'" data-ck2="mgr" value="'+(it.mgr||"")+'" placeholder="––"></div></div></div>'}).join("")}
+ const boxes=(it,i,key,spec)=>'<h6>'+bi(spec.label)+'</h6>'+spec.options.map(o=>{const other=S.lang==="es"?o.en:o.es;
+  return'<label class="box"><input type="checkbox" data-ci="'+i+'" data-cbox="'+key+'" value="'+o.v+'"'+((it[key]||[]).includes(o.v)?" checked":"")+'><span>'+L(o)+'<i>'+other+'</i></span></label>'}).join("");
+ return sh.items.map((it,i)=>{
+  const text=(k,type,label,extra)=>'<input class="cell'+(type?" num":"")+(extra||"")+'" data-ci="'+i+'" data-ck2="'+k+'" value="'+q(it[k])+'" aria-label="'+q(label)+'" autocomplete="off"';
+  const leg=(p,n)=>{const stg=f.stages[n],bad=badVal(stg,it[p+"_temp"]),lab=L(stg.label);
+   return'<tr><td class="leg">'+bi(stg.label)+'</td>'+
+    '<td><span class="w w-time">'+text(p+"_time",1,lab+" time")+' data-time="1" placeholder="--:--" inputmode="numeric"><span class="ampm" role="group" aria-label="am pm">'+
+     ["am","pm"].map(x=>'<button data-ci="'+i+'" data-k="'+p+'_ampm" data-v="'+x+'" aria-pressed="'+((it[p+"_ampm"]||nowStamp().ampm)===x)+'">'+x+'</button>').join("")+'</span></span></td>'+
+    '<td><span class="w w-temp_f">'+text(p+"_temp",1,lab+" temp",bad?" bad":has(it[p+"_temp"])?" good":"")+' data-reading="1" inputmode="decimal"><span class="u">°F</span></span></td>'+
+    '<td><span class="w w-initials">'+text(p+"_init",1,lab+" initials")+' placeholder="––"></span></td></tr>'};
+  const fix=has(it.name)&&rowFlagged(f,it)&&!(it.corrective||[]).length;
+  return'<div class="tr-block"><label class="tr-item">'+L(PT("Food item","Alimento"))+' '+(i+1)+':<input class="cell" data-ci="'+i+'" data-ck2="name" value="'+q(it.name)+'" placeholder="'+(S.lang==="es"?"p. ej. verduras asadas":"e.g. roasted vegetables")+'"></label>'+
+   '<div class="tr-grid"><div class="tr-col"><table><thead><tr><th></th><th>'+bi(PT("Time","Hora"))+'</th><th>'+bi(PT("Temp*","Temp*"))+'</th><th>'+bi(PT("Initials","Iniciales"))+'</th></tr></thead><tbody>'+leg("dep",0)+leg("arr",1)+'</tbody></table>'+
+    '<div class="tr-flag" data-flag="'+i+'-dep">'+tripFlag(f,it,"dep")+'</div><div class="tr-flag" data-flag="'+i+'-arr">'+tripFlag(f,it,"arr")+'</div></div>'+
+   '<div class="tr-col">'+boxes(it,i,"handling",f.handling)+'</div>'+
+   '<div class="tr-col"><h6>'+bi(PT("Time used / discarded","Hora usado / descartado"))+'</h6>'+text("used",1,"time used")+' data-time="1" placeholder="--:--" inputmode="numeric"></div>'+
+   '<div class="tr-col'+(fix?" req":"")+'" data-fixbox="'+i+'">'+boxes(it,i,"corrective",f.corrective_box)+'<h6 style="margin-top:12px">'+bi(PT("Manager initial","Inicial del gerente"))+'</h6>'+text("mgr",1,"manager initial")+' placeholder="––"></div></div></div>'}).join("")}
 
+// Redraws marks and the footer only. A number still being typed is not judged:
+// the "1" of 165 is not a failed cooking temperature.
+function paint(){
+ if(!S.open)return;
+ const i=INST.find(x=>x.id===S.open),f=FORMS[i.code],sh=sheet(S.open),host=document.getElementById("sheetHost");
+ const a=document.activeElement,typing=a&&a.dataset&&a.dataset.reading?a:null;
+ const view={rows:(sh.rows||[]).slice(),items:(sh.items||[]).slice(),ck:sh.ck,broken:sh.broken};
+ if(typing){
+  if(typing.dataset.i!=null){const r=Object.assign({},view.rows[+typing.dataset.i]);r[typing.dataset.k]="";r._typing=1;view.rows[+typing.dataset.i]=r}
+  else if(typing.dataset.ci!=null){const it=Object.assign({},view.items[+typing.dataset.ci]);it[typing.dataset.ck2]="";view.items[+typing.dataset.ci]=it}}
+ host.querySelectorAll("input[data-reading]").forEach(el=>{
+  if(el===typing){el.classList.remove("bad","good");return}
+  let spec,v;
+  if(el.dataset.i!=null){const k=el.dataset.k;v=sh.rows[+el.dataset.i][k];
+   spec=f.layout==="slots"&&/^s\d+$/.test(k)?f.slot_field:f.columns.find(c=>c.key===k||(c.grouped&&k.replace(/\d+$/,"")===c.key))}
+  else{v=sh.items[+el.dataset.ci][el.dataset.ck2];spec=f.stages[el.dataset.ck2==="dep_temp"?0:1]}
+  if(!spec)return;
+  const ruled=spec.max!=null||spec.min!=null||spec.equals!=null||spec.band||spec.danger_between,bad=badVal(spec,v);
+  el.classList.toggle("bad",bad);el.classList.toggle("good",!bad&&!!ruled&&has(v))});
+ view.rows.forEach((r,idx)=>{
+  const cell=host.querySelector('[data-fixcell="'+idx+'"]');if(cell)cell.classList.toggle("req",rowNeedsAction(f,r));
+  const row=host.querySelector('[data-fixrow="'+idx+'"]');if(row)row.hidden=!rowFlagged(f,r)});
+ if(f.layout==="cards")view.items.forEach((it,n)=>{
+  ["dep","arr"].forEach(p=>{const el=host.querySelector('[data-flag="'+n+'-'+p+'"]');if(el)el.textContent=tripFlag(f,it,p)});
+  const box=host.querySelector('[data-fixbox="'+n+'"]');if(box)box.classList.toggle("req",has(it.name)&&rowFlagged(f,it)&&!(it.corrective||[]).length)});
+ const b=blocker(f,view),msg=document.getElementById("footMsg"),btn=document.getElementById("submitBtn");
+ const locked=instStatus(i).s==="verified";
+ if(msg&&!locked&&!msg.getAttribute("data-result")){msg.textContent=b?b.msg:(S.lang==="es"?"Listo para enviar":"Ready to submit");msg.className="msg"+(b&&b.bad?" bad":"")}
+ if(btn&&btn.dataset.busy!=="1")btn.disabled=locked||!!blocker(f,sh)&&!typing;
+ keepDrafts()}
+
+function edited(){const m=document.getElementById("footMsg");if(m&&m.removeAttribute)m.removeAttribute("data-result");paint()}
 function wireSheet(){
- const id=S.open,i=INST.find(x=>x.id===id),f=FORMS[i.code],sh=sheet(id);
- document.getElementById("backBtn").onclick=()=>{S.open=null;renderStation()};
- const ar=document.getElementById("addRow");
- if(ar)ar.onclick=()=>{if(f.layout==="cards")sh.items.push({handling:[],corrective:[]});else sh.rows.push({});renderStation()};
- document.getElementById("submitBtn").onclick=()=>{
-  saveSheet(i,f,sh);
-  if(S.online)S.justSubmitted="✓ Submitted and saved — blank sheet ready for the next entry.";
-  else{S.queue.push({code:i.code,target:i.target,loc:i.loc.id});
-   S.justSubmitted="✓ Saved on this tablet — "+S.queue.length+" waiting. They send themselves the moment the network is back."}
-  paintNet();
-  delete S.sheets[id];              // hand back a fresh blank form
-  renderStation();
-  if(S.online)loadLiveForLocation(i.loc.id).then(renderStation);};
- document.querySelectorAll("#sheetHost input.cell,#sheetHost .inp").forEach(el=>{
-  if(el.dataset.i!=null)el.oninput=()=>{const ix=+el.dataset.i,k=el.dataset.k;
-   if(k==="date"||k==="time")delete sh.rows[ix]._auto;
-   sh.rows[ix][k]=el.value;
-   if(el.value&&k!=="date"&&k!=="time")stampRow(f,sh,ix);
-   refresh()};
-  else if(el.dataset.ci!=null&&el.dataset.ck2)el.oninput=()=>{sh.items[+el.dataset.ci][el.dataset.ck2]=el.value;refresh()}});
- document.querySelectorAll("#sheetHost .chip,#sheetHost .ampm button").forEach(b=>b.onclick=()=>{const ix=+b.dataset.i;
-  if(b.dataset.k.indexOf("ampm")===0)delete sh.rows[ix]._auto;else stampRow(f,sh,ix);
-  sh.rows[ix][b.dataset.k]=b.dataset.v;refresh()});
- document.querySelectorAll("#sheetHost input[data-cbox]").forEach(b=>b.onchange=()=>{const it=sh.items[+b.dataset.ci],k=b.dataset.cbox;
-  it[k]=it[k]||[];if(b.checked)it[k].push(b.value);else it[k]=it[k].filter(x=>x!==b.value);refresh()});
- document.querySelectorAll("#sheetHost input[data-ck]").forEach(b=>b.onchange=()=>{sh.ck[b.dataset.ck]=b.checked;refresh()});
- document.querySelectorAll("#sheetHost button[data-br]").forEach(b=>b.onclick=e=>{e.preventDefault();sh.broken[b.dataset.br]=!sh.broken[b.dataset.br];refresh()})}
+ const id=S.open,i=INST.find(x=>x.id===id),f=FORMS[i.code],sh=sheet(id),host=document.getElementById("sheetHost");
+ host.onclick=e=>{
+  const el=e.target.closest&&e.target.closest("button,input");if(!el)return;
+  const d=el.dataset;
+  if(el.id==="backBtn"){padHide();S.open=null;renderStation();return}
+  if(el.id==="submitBtn")return submitSheet(i,f,sh);
+  if(el.id==="addRow"){padHide();if(f.layout==="cards")sh.items.push({handling:[],corrective:[]});else sh.rows.push({});
+   const wrap=host.querySelector(".tblwrap"),x=wrap?wrap.scrollLeft:0,y=window.scrollY;
+   renderStation();const w=host.querySelector(".tblwrap");if(w)w.scrollLeft=x;window.scrollTo(0,y);keepDrafts();return}
+  if(el.tagName==="INPUT"){if(d.reading)padShow(el);return}
+  if(d.br){e.preventDefault();sh.broken[d.br]=!sh.broken[d.br];el.setAttribute("aria-pressed",String(sh.broken[d.br]));
+   el.closest(".ckrow").classList.toggle("bad",sh.broken[d.br]);return edited()}
+  if(d.v==null)return;
+  // am and pm share one target: tapping the lit one flips it
+  const isAmpm=d.k.indexOf("ampm")===0||/_ampm$/.test(d.k);
+  const value=isAmpm&&el.getAttribute("aria-pressed")==="true"?(d.v==="am"?"pm":"am"):d.v;
+  if(d.ci!=null)sh.items[+d.ci][d.k]=value;
+  else{const ix=+d.i,r=sh.rows[ix];
+   if(isAmpm){delete r._auto;r[d.k]=value}
+   else{stampRow(f,sh,ix);r[d.k]=r[d.k]===value?"":value;timeBeside(sh,ix,d.k)}}
+  el.parentNode.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(isAmpm?b.dataset.v===value:sh.rows[+d.i]?sh.rows[+d.i][d.k]===b.dataset.v:false)));
+  edited()};
+ host.oninput=e=>{
+  const el=e.target,d=el.dataset;
+  if(d.head){sh.head=sh.head||{};sh.head[d.head]=el.value}
+  else if(d.role){sh.roles=sh.roles||{};sh.roles[d.role]=el.value}
+  else if(d.i!=null){const ix=+d.i,k=d.k,r=sh.rows[ix];
+   if(k==="date"||k==="time")delete r._auto;
+   r[k]=el.value;
+   if(d.time&&!r[ampmKey(k)])r[ampmKey(k)]=nowStamp().ampm;
+   if(el.value&&k!=="date"&&k!=="time")stampRow(f,sh,ix)}
+  else if(d.ci!=null&&d.ck2){sh.items[+d.ci][d.ck2]=el.value}
+  else return;
+  edited()};
+ host.onchange=e=>{
+  const el=e.target,d=el.dataset;
+  if(d.cbox){const it=sh.items[+d.ci],k=d.cbox;it[k]=it[k]||[];if(el.checked)it[k].push(el.value);else it[k]=it[k].filter(x=>x!==el.value);edited()}
+  if(d.ck){sh.ck[d.ck]=el.checked;edited()}};
+ host.focusIn=e=>{const el=e.target;if(el.dataset&&el.dataset.reading)padShow(el);else if(el.tagName==="INPUT")padHide()};
+ // Browsers have no onfocusin property. Listen once and call the open sheet's.
+ if(!host.listening&&host.addEventListener){host.listening=true;
+  host.addEventListener("focusin",e=>host.focusIn&&host.focusIn(e));
+  host.addEventListener("focusout",e=>host.focusOut&&host.focusOut(e))}
+ host.focusOut=e=>{
+  const el=e.target,d=el.dataset;if(!d)return;
+  if(d.time){const v=tidyTime(el.value);if(v!==el.value){el.value=v;if(d.i!=null)sh.rows[+d.i][d.k]=v;else sh.items[+d.ci][d.ck2]=v}}
+  if(d.reading&&has(el.value)){
+   if(d.i!=null)timeBeside(sh,+d.i,d.k);
+   else{const p=d.ck2.split("_")[0],it=sh.items[+d.ci];
+    if(!has(it[p+"_time"])){const st=nowStamp(),t=host.querySelector('input[data-ci="'+d.ci+'"][data-ck2="'+p+'_time"]');
+     it[p+"_time"]=st.time;it[p+"_ampm"]=st.ampm;if(t)t.value=st.time}}}
+  // not for buttons: removing a focused one on redraw would wipe the send result
+  if(el.tagName==="INPUT")setTimeout(paint,0)};
+ host.onkeydown=e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT"){e.preventDefault();focusNext(e.target)}}}
+function focusNext(el,only){
+ const all=[...document.querySelectorAll("#sheetHost "+(only||"input.cell"))],n=all[all.indexOf(el)+1];
+ if(n)n.focus();else{el.blur();padHide()}}
 
-function saveSheet(inst,f,sh){
- const rows=(sh.rows||[]).filter(function(r){return rowStarted(f,r)}).map(function(r){
-  const out={};Object.keys(r).forEach(function(k){if(k.charAt(0)!=="_")out[k]=r[k]});return out});
- const payload=f.layout==="checklist"?[{checked:sh.ck,broken:sh.broken}]:(f.layout==="cards"?(sh.items||[]):rows);
- payload.forEach(function(row){
-  POST("/entries",{form_code:inst.code,location:inst.loc.id,
-   station:FORMS[inst.code].scope==="station"?inst.target:"",
-   asset:FORMS[inst.code].scope==="asset"?inst.target:"",
-   period:FORMS[inst.code].sheet_period,
-   data:row,initials:row.initials||row.init||row.i1||null,
+/* ---------- number pad (touch screens) ---------- */
+let padFor=null;
+const touchScreen=()=>!!(window.matchMedia&&window.matchMedia("(pointer:coarse)").matches);
+function padShow(el){
+ if(!touchScreen())return;
+ padFor=el;el.setAttribute("inputmode","none");
+ const p=document.getElementById("numpad");
+ p.innerHTML='<p>'+q(el.getAttribute("aria-label")||"")+'</p>'+
+  ["1","2","3","⌫","4","5","6","7","8","9","±","0","."].map((k,n)=>'<button data-key="'+k+'"'+(k==="⌫"?' style="grid-column:4;grid-row:2"':'')+'>'+k+'</button>').join("")+
+  '<button class="next" data-key="next">'+(S.lang==="es"?"Sig.":"Next")+'</button>';
+ p.hidden=false;
+ if(el.scrollIntoView)el.scrollIntoView({block:"center",inline:"nearest"})}
+function padHide(){const p=document.getElementById("numpad");if(p)p.hidden=true;padFor=null}
+function padKey(key){
+ const el=padFor;if(!el)return;
+ if(key==="next")return focusNext(el,"input[data-reading]");
+ let v=el.value;
+ if(key==="⌫")v=v.slice(0,-1);
+ else if(key==="±")v=v.charAt(0)==="-"?v.slice(1):"-"+v;
+ else if(key==="."){if(v.indexOf(".")>=0)return;v=(v||"0")+"."}
+ else if(v.replace(/[-.]/g,"").length<5)v+=key;
+ el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}))}
+(function(){const p=document.getElementById("numpad");
+ // keep the caret in the cell while a key is pressed
+ p.onpointerdown=e=>e.preventDefault();
+ p.onclick=e=>{const b=e.target.closest("button");if(b)padKey(b.dataset.key)}})();
+
+/* ---------- submit ---------- */
+// One request per record. A record leaves the screen only after the server has
+// it; anything refused or unsent stays typed in.
+async function submitSheet(inst,f,sh){
+ if(blocker(f,sh))return paint();
+ padHide();
+ const btn=document.getElementById("submitBtn"),es=S.lang==="es";
+ btn.disabled=true;btn.dataset.busy="1";btn.textContent=es?"Enviando…":"Sending…";
+ let records;
+ if(f.layout==="checklist")records=[{src:null,data:{checked:sh.ck,broken:sh.broken}}];
+ else if(f.layout==="cards")records=sh.items.filter(it=>has(it.name)).map(it=>({src:it,data:Object.assign({},sh.head,it)}));
+ else records=sh.rows.filter(r=>rowStarted(f,r)).map(r=>{const out={};Object.keys(r).forEach(k=>{if(k.charAt(0)!=="_")out[k]=r[k]});return{src:r,data:out}});
+ if(f.signoff==="roles"&&sh.roles&&records.length){const named={};
+  Object.keys(sh.roles).forEach(k=>{const[a,b]=k.split("-");if(has(sh.roles[k]))named[f.signoff_roles[a]+" "+f.signoff_phases[b]]=sh.roles[k]});
+  records[0].data.signoff=named}
+ let sent=0,error=null;
+ for(const rec of records){
+  const row=rec.data,fix=Array.isArray(row.corrective)?row.corrective.join(", "):row.corrective;
+  const r=await POST("/entries",{form_code:inst.code,location:inst.loc.id,
+   station:f.scope==="station"?inst.target:"",asset:f.scope==="asset"?inst.target:"",
+   period:f.sheet_period,data:row,initials:row.initials||row.init||row.i1||row.dep_init||null,
    flagged:f.layout==="checklist"?0:(rowFlagged(f,row)?1:0),
-   corrective:row.corrective||null,device:"station:"+inst.loc.id+"/"+(inst.target||"-")})})}
-
-let fk=null;
-function refresh(){const a=document.activeElement;
- if(a&&a.dataset)fk=a.dataset.i!=null?"i"+a.dataset.i+"|"+a.dataset.k:(a.dataset.ci!=null?"c"+a.dataset.ci+"|"+a.dataset.ck2:null);
- const pos=a&&a.selectionStart;renderStation();
- if(fk){const[t,k]=fk.split("|");const sel=t[0]==="i"?'[data-i="'+t.slice(1)+'"][data-k="'+k+'"]':'[data-ci="'+t.slice(1)+'"][data-ck2="'+k+'"]';
-  const el=document.querySelector("#sheetHost "+sel);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}}
+   corrective:fix||null,device:"station:"+inst.loc.id+"/"+(inst.target||"-")});
+  if(!r.ok){error=r.error;break}
+  sent++;
+  if(f.layout==="cards")sh.items.splice(sh.items.indexOf(rec.src),1);
+  else if(rec.src)sh.rows[sh.rows.indexOf(rec.src)]={}}
+ if(!error){delete S.sheets[inst.id];
+  S.justSubmitted={msg:es?"✓ Enviado y guardado. Hoja en blanco lista.":"✓ Submitted and saved. Blank sheet ready."}}
+ else{const why=error==="network"?(es?"Sin conexión.":"No connection."):error;
+  S.justSubmitted={bad:true,msg:why+" "+(es?"No enviado. Tus datos siguen aquí; presiona Enviar otra vez.":"Not sent. Your entries are still here. Press Submit again.")}}
+ keepDrafts();
+ if(S.open===inst.id)renderStation();
+ if(sent){await loadLiveForLocation(inst.loc.id);if(!S.open||S.open===inst.id){const keep=document.getElementById("footMsg");
+  if(keep&&S.open)S.justSubmitted={msg:keep.textContent,bad:keep.className.indexOf("bad")>=0};
+  if(!document.activeElement||document.activeElement.tagName!=="INPUT")renderStation();else S.justSubmitted=null}}}
 
 /* ============ DASHBOARD ============ */
 const mgLoc=document.getElementById("mgLoc"),mgSta=document.getElementById("mgSta");

@@ -25,7 +25,7 @@ Each definition carries:
 
 ## Views
 
-**Station tablet** — what an hourly associate sees. Location → key → station, then only that station's logs plus the unit's shared logs. Works offline; submissions queue on the device and send themselves when the network returns.
+**Station tablet** — what an hourly associate sees. Location → key → station, then only that station's logs. The unit's shared logs are the "Unit logs" choice on the station screen. If a submission fails, the entries stay on the device and the associate presses Submit again.
 
 **Dashboard** — what a manager sees, behind an email + PIN sign-in. Scoped to the locations that manager is mapped to. Shows what's overdue by cadence, what's out of range, what's missing a corrective action. Open any sheet to read its entries, then verify to lock it read-only. "Export for auditor" renders the sheet back into the Compass paper layout.
 
