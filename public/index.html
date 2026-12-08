@@ -661,9 +661,23 @@ function card(i){const f=FORMS[i.code],st=instStatus(i);
 // Late first, then due soon, then the rest. A station should never have to
 // read every card to find the one it is behind on.
 const URGENCY={blocked:0,overdue:1,soon:2,flagged:3,none:4,ok:5,event:6,verified:7};
-function byUrgency(a,b){const sa=instStatus(a),sb=instStatus(b);
+// Roughly how many lines a log takes in a day. Used to rank logs that share a
+// status, so the ones a station touches all shift sit above the ones it may
+// not touch for weeks. Event-driven logs sort last: they are real, but nobody
+// is behind on them until something happens.
+function perDay(f){const c=f.entry_cadence||{};
+ if(c.type==="interval")return 24/(c.hours||24);
+ if(c.type==="fixed_times")return (c.times||[]).length;
+ if(c.type==="perday")return c.times||1;
+ if(c.type==="daily")return 1;
+ if(c.type==="weekly")return 1/7;
+ return 0}
+function byUrgency(a,b){const sa=instStatus(a),sb=instStatus(b),fa=FORMS[a.code],fb=FORMS[b.code];
  const d=(URGENCY[sa.s]==null?9:URGENCY[sa.s])-(URGENCY[sb.s]==null?9:URGENCY[sb.s]);
- return d||L(FORMS[a.code].title).localeCompare(L(FORMS[b.code].title))}
+ if(d)return d;
+ const fq=perDay(fb)-perDay(fa);
+ if(fq)return fq;
+ return L(fa.title).localeCompare(L(fb.title))}
 
 function renderGate(){
  const g=document.getElementById("gate"),body=document.getElementById("stationBody");
