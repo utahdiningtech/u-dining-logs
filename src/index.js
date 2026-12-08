@@ -148,15 +148,18 @@ async function api(req, env, url) {
 
   /* --- tablet: locations and their stations/assets, no keys sent to the client --- */
   if (p === "/config") {
-    const [locs, stations, assets] = await Promise.all([
+    const [locs, stations, assets, off] = await Promise.all([
       env.DB.prepare(`SELECT id, name, unit FROM locations WHERE active = 1 ORDER BY name`).all(),
       env.DB.prepare(`SELECT location_id, name FROM stations ORDER BY id`).all(),
       env.DB.prepare(`SELECT location_id, kind, label FROM assets ORDER BY id`).all(),
+      env.DB.prepare(`SELECT location_id, form_code FROM location_forms_off`).all(),
     ]);
     const out = (locs.results || []).map((l) => ({
       ...l,
       stations: (stations.results || []).filter((s) => s.location_id === l.id).map((s) => s.name),
       assets: (assets.results || []).filter((a) => a.location_id === l.id).map((a) => ({ kind: a.kind, label: a.label })),
+      // Forms this location does not run. Absence means the form is used.
+      off: (off.results || []).filter((o) => o.location_id === l.id).map((o) => o.form_code),
     }));
     return ok({ locations: out });
   }
@@ -270,6 +273,27 @@ async function api(req, env, url) {
   /* --- admin only --- */
   if (p.startsWith("/admin")) {
     if (user.role !== "admin") return bad("Admins only.", 403);
+
+    if (p === "/admin/forms" && method === "GET") {
+      const rows = await env.DB.prepare(`SELECT location_id, form_code FROM location_forms_off`).all();
+      return ok({ off: rows.results || [] });
+    }
+
+    if (p === "/admin/forms" && method === "POST") {
+      const locId = String(body.location || ""), code = String(body.form || "");
+      if (!locId || !code) return bad("location and form are required.");
+      const exists = await env.DB.prepare(`SELECT id FROM locations WHERE id = ?1`).bind(locId).first();
+      if (!exists) return bad("No such location.", 404);
+      if (body.used) {
+        await env.DB.prepare(`DELETE FROM location_forms_off WHERE location_id = ?1 AND form_code = ?2`).bind(locId, code).run();
+      } else {
+        await env.DB.prepare(
+          `INSERT OR REPLACE INTO location_forms_off (location_id, form_code, turned_off_by, turned_off_at)
+           VALUES (?1, ?2, ?3, datetime('now'))`
+        ).bind(locId, code, user.email).run();
+      }
+      return ok({ ok: true });
+    }
 
     if (p === "/admin/users" && method === "GET") {
       const users = await env.DB.prepare(

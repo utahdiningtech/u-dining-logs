@@ -21,7 +21,7 @@ global.fetch=async()=>({ok:true,json:async()=>({})});
 
 const sandbox={};
 const run=new Function(code+`
-;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp};`);
+;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances};`);
 run.call(sandbox);
 const t=sandbox.__t;
 
@@ -79,5 +79,24 @@ check("sheet periods follow Utah time on page and server",()=>{
    eq(key("day",d),day);eq(key("week",d),week);eq(key("month",d),month)}});
 check("row stamp is Utah time",()=>{const s=t.nowStamp(new Date("2027-01-01T01:30:00Z"));eq(s.date+" "+s.time+" "+s.ampm,"12/31 6:30 pm")});
 
-console.log(fails?"\n"+fails+" FAILED":"\nall passed");
-process.exit(fails?1:0);
+
+// Forms switched off for a location must not appear anywhere for that unit.
+check("a form switched off disappears from that location only", () => {
+  const A = t.LOCS[0], B = t.LOCS[1];
+  const code = "QAF-27";
+  const before = t.INST.filter(i => i.code === code).length;
+  const inA = t.INST.filter(i => i.code === code && i.loc.id === A.id).length;
+  if (!inA) throw new Error("expected " + code + " at " + A.id + " to start switched on");
+  A.off = [code];
+  t.rebuildInstances();
+  const after = t.INST.filter(i => i.code === code);
+  if (after.some(i => i.loc.id === A.id)) throw new Error("still present at the location it was switched off for");
+  if (!after.some(i => i.loc.id === B.id)) throw new Error("switching it off at one location removed it everywhere");
+  if (after.length !== before - inA) throw new Error("wrong number removed");
+  A.off = [];
+  t.rebuildInstances();
+  if (t.INST.filter(i => i.code === code).length !== before) throw new Error("ticking it back on did not restore it");
+});
+
+console.log(fails ? "\n" + fails + " FAILED" : "\nall passed");
+process.exit(fails ? 1 : 0);

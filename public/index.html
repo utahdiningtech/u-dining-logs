@@ -403,6 +403,9 @@ table.fm tr:last-child td{border-bottom:0}
   <div class="fwrap"><table class="fm" id="admTable"></table></div>
   <div class="bar" style="margin-top:12px"><input class="inp" id="newMgr" type="email" placeholder="add manager email" style="min-width:270px"><button class="btn" id="addMgr">Add manager</button></div>
   <div id="setupLink" style="display:none;margin-top:12px"></div>
+  <h2 class="sec">Forms in use <span>— untick a form a location never runs, so it stops being chased</span></h2>
+  <div class="fwrap"><table class="fm" id="formTable"></table></div>
+  <p class="hint" id="formHint" style="margin-top:10px"></p>
 </section>
 
 <div id="setupOverlay" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:60;overflow:auto"></div>
@@ -593,6 +596,7 @@ const LOCS=[
 
 /* ============ INSTANCE GENERATION ============ */
 function formRunsAt(l,c){const f=FORMS[c];
+ if((l.off||[]).indexOf(c)>=0)return false;   // switched off for this location
  if(f.scope==="asset")return (l.assets[f.asset_type]||[]).length>0;
  if(c==="QAF-34")return (l.assets.wash_station||[]).length>0;
  return true}
@@ -714,6 +718,37 @@ function go(v){if(v!=="station"&&typeof padHide==="function")padHide();S.view=v;
  Object.keys(views).forEach(k=>{const a=document.getElementById("t-"+k);if(k===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
  if(location.hash.slice(1)!==v)location.hash=v;
  if(v==="manager")renderManager();if(v==="admin")renderAdmin()}
+// Which forms each location runs. A ticked box means the location uses it, so
+// a missing entry there is a real gap worth chasing. Unticked, the form never
+// appears on that unit's tablets or dashboard. Everything starts ticked: a
+// safety log that quietly vanishes is worse than one nobody needs.
+async function renderFormGrid(locs){
+ const t=document.getElementById("formTable"),hint=document.getElementById("formHint");
+ if(!t)return;
+ const r=await API("/admin/forms");
+ if(!r.ok){t.innerHTML='<tbody><tr><td style="padding:16px;color:var(--crim)">Could not load the form list.</td></tr></tbody>';return}
+ const off={};(r.off||[]).forEach(function(o){(off[o.location_id]=off[o.location_id]||{})[o.form_code]=true});
+ t.innerHTML='<thead><tr><th>Form</th>'+locs.map(function(l){return'<th style="text-align:center">'+l.name+'</th>'}).join("")+'</tr></thead><tbody>'+
+  ORDER.map(function(c){const f=FORMS[c];
+   return'<tr><td><b>'+f.code+'</b><br><span style="color:var(--mut);font-size:12px">'+f.title.en+'</span></td>'+
+    locs.map(function(l){return'<td style="text-align:center"><input type="checkbox" style="width:19px;height:19px;accent-color:var(--teal)"'+
+     ' data-fl="'+l.id+'" data-fc="'+c+'"'+((off[l.id]&&off[l.id][c])?'':' checked')+'></td>'}).join("")+'</tr>'}).join("")+
+  '</tbody>';
+ const count=function(){let n=0;Object.keys(off).forEach(function(k){n+=Object.keys(off[k]).length});return n};
+ const say=function(){hint.textContent=count()
+  ?count()+" form/location pairs switched off. Those never appear on a tablet or a dashboard."
+  :"Every form is switched on at every location. Untick the ones a unit never runs."};
+ say();
+ t.querySelectorAll("input[data-fl]").forEach(function(cb){cb.onchange=async function(){
+  const locId=cb.dataset.fl,code=cb.dataset.fc,used=cb.checked;
+  const res=await POST("/admin/forms",{location:locId,form:code,used:used});
+  if(!res.ok){cb.checked=!cb.checked;alert(res.error);return}
+  off[locId]=off[locId]||{};
+  if(used)delete off[locId][code];else off[locId][code]=true;
+  const L=LOCS.filter(function(x){return x.id===locId})[0];
+  if(L){L.off=Object.keys(off[locId]||{});rebuildInstances();S.live={};S.liveFor=null}
+  say()}})}
+
 async function renderAdmin(){
  const t=document.getElementById("admTable"),box=document.getElementById("setupLink");
  if(box){box.style.display="none";box.innerHTML=""}
@@ -740,6 +775,7 @@ async function renderAdmin(){
  t.querySelectorAll("[data-reset]").forEach(function(b){b.onclick=async function(){
   var r=await POST("/admin/users/"+b.dataset.reset,{reset:true});
   if(r.ok)showSetupLink(r.setup_token,"Password reset. Send them this one-time link:");else alert(r.error)}});
+ await renderFormGrid(S.adm.locs);
  document.getElementById("addMgr").onclick=async function(){
   var el=document.getElementById("newMgr"),v=(el.value||"").trim().toLowerCase();
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){alert("Enter a valid email address.");return}
@@ -1531,7 +1567,7 @@ async function boot(){
    const assets={cold_unit:[],wash_station:[]};
    (l.assets||[]).forEach(function(a){(assets[a.kind]=assets[a.kind]||[]).push(a.label)});
    LOCS.push({id:l.id,name:l.name,unit:l.unit||"",programs:[],stations:l.stations||[],assets:assets,
-    therms:["T-1","T-2","T-3"],copies:{},chicken_stations:l.stations||[]})});
+    off:l.off||[],therms:["T-1","T-2","T-3"],copies:{},chicken_stations:l.stations||[]})});
   rebuildInstances();
   locSel.innerHTML="";
   LOCS.forEach(function(l){const o=document.createElement("option");o.value=l.id;o.textContent=l.name;locSel.appendChild(o)});
