@@ -29,7 +29,7 @@ Each definition carries:
 
 **Dashboard** — what a manager sees, behind an email + PIN sign-in. Scoped to the locations that manager is mapped to. Shows what's overdue by cadence, what's out of range, what's missing a corrective action. Open any sheet to read its entries, then verify to lock it read-only. "Export for auditor" renders the sheet back into the Compass paper layout.
 
-**Settings** — admin only. Two checkbox grids set the forms for each location and the locations for each manager. The last row of each grid adds a location or a manager. A click on a name edits or removes it. A removed location is hidden, and its records stay in the database. An admin sees every location.
+**Settings** — admin only. Two checkbox grids set the forms for each location and the locations for each manager. The last row of each grid adds a location or a manager. A click on a name edits it. Delete asks you to type "delete", and you cannot undo it. The records of a deleted location stay in the database. An admin sees every location.
 
 ## Known gaps before this is real
 

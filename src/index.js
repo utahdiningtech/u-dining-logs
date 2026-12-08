@@ -353,8 +353,13 @@ async function api(req, env, url) {
       const target = await env.DB.prepare(`SELECT id FROM users WHERE id = ?1`).bind(id).first();
       if (!target) return bad("No such person.", 404);
       // Nobody can lock themselves out, so there is always at least one admin.
-      if (id === user.id && (body.reset || body.active === false || (body.role && body.role !== "admin"))) {
+      if (id === user.id && (body.delete || body.reset || body.active === false || (body.role && body.role !== "admin"))) {
         return bad("You cannot remove, demote or reset your own account.");
+      }
+      if (body.delete) {
+        await env.DB.batch(["sessions WHERE user_id", "user_locations WHERE user_id", "users WHERE id"]
+          .map((t) => env.DB.prepare(`DELETE FROM ${t} = ?1`).bind(id)));
+        return ok({ ok: true });
       }
       if (body.reset) {
         const token = randHex(16);
@@ -383,7 +388,7 @@ async function api(req, env, url) {
 
     if (p === "/admin/locations" && method === "GET") {
       const [locs, stations, assets, off] = await Promise.all([
-        env.DB.prepare(`SELECT id, name, unit, active FROM locations ORDER BY name`).all(),
+        env.DB.prepare(`SELECT id, name, unit, active FROM locations WHERE active >= 0 ORDER BY name`).all(),
         env.DB.prepare(`SELECT location_id, name FROM stations ORDER BY id`).all(),
         env.DB.prepare(`SELECT location_id, kind, label FROM assets ORDER BY id`).all(),
         env.DB.prepare(`SELECT location_id, form_code FROM location_forms_off`).all(),
@@ -404,15 +409,17 @@ async function api(req, env, url) {
     if ((p === "/admin/locations" || p.startsWith("/admin/locations/")) && method === "POST") {
       let id = p.slice("/admin/locations/".length);
       if (id) {
-        const row = await env.DB.prepare(`SELECT id FROM locations WHERE id = ?1`).bind(id).first();
+        const row = await env.DB.prepare(`SELECT id FROM locations WHERE id = ?1 AND active >= 0`).bind(id).first();
         if (!row) return bad("No such location.", 404);
-        // Removing only hides the location. Its food safety records stay.
-        if (body.active != null) {
-          if (!body.active) {
+        // Removing or deleting never erases food safety records.
+        // active: 1 in use, 0 removed (can be restored), -1 deleted.
+        if (body.delete || body.active != null) {
+          if (body.delete || !body.active) {
             const others = await env.DB.prepare(`SELECT COUNT(*) AS n FROM locations WHERE active = 1 AND id <> ?1`).bind(id).first();
             if (!others.n) return bad("Keep at least one location.");
           }
-          await env.DB.prepare(`UPDATE locations SET active = ?1 WHERE id = ?2`).bind(body.active ? 1 : 0, id).run();
+          await env.DB.prepare(`UPDATE locations SET active = ?1 WHERE id = ?2`).bind(body.delete ? -1 : body.active ? 1 : 0, id).run();
+          if (body.delete) await env.DB.prepare(`DELETE FROM user_locations WHERE location_id = ?1`).bind(id).run();
           return ok({ ok: true });
         }
         // One checkbox in the Settings grid.
@@ -430,7 +437,7 @@ async function api(req, env, url) {
       const name = clean(body.name), unit = clean(body.unit), stations = cleanList(body.stations);
       if (!name) return bad("Give the location a name.");
       if (!stations.length) return bad("Add at least one station.");
-      const dup = await env.DB.prepare(`SELECT active FROM locations WHERE lower(name) = lower(?1) AND id <> ?2`).bind(name, id).first();
+      const dup = await env.DB.prepare(`SELECT active FROM locations WHERE lower(name) = lower(?1) AND id <> ?2 AND active >= 0`).bind(name, id).first();
       if (dup) return bad(dup.active ? "A location with that name already exists." : "A removed location has that name. Restore it instead.", 409);
 
       const stmts = [];

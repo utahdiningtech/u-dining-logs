@@ -429,7 +429,7 @@ details.removed summary{cursor:pointer;color:var(--mut);font-size:13px;font-weig
 .grid tbody tr:last-child>*{border-bottom:0}
 .grid thead th{font-size:11.5px;font-weight:600;color:var(--mut);vertical-align:bottom;min-width:92px;line-height:1.3}
 .grid thead th b{display:block;color:var(--ink);font-size:12px}
-.grid th:first-child{position:sticky;left:0;z-index:1;background:var(--card);text-align:left;min-width:230px;padding-left:16px;box-shadow:1px 0 0 var(--line)}
+.grid th:first-child{position:sticky;left:0;z-index:1;background:var(--card);text-align:left;min-width:270px;padding-left:16px;box-shadow:1px 0 0 var(--line)}
 .grid th small{display:block;color:var(--mut);font-size:12px;font-weight:600;margin-top:2px;overflow-wrap:anywhere}
 .grid input[type=checkbox]{width:22px;height:22px;accent-color:var(--teal);cursor:pointer}
 .grid input:disabled{cursor:default}
@@ -439,10 +439,20 @@ details.removed summary{cursor:pointer;color:var(--mut);font-size:13px;font-weig
 .grid .addrow form{display:flex;gap:8px}
 .grid .addrow .btn{flex:none;white-space:nowrap}
 .grid .addrow .inp{flex:none;width:230px}
+.who{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.del{flex:none;border:1px solid transparent;background:none;border-radius:8px;min-height:36px;padding:0 10px;color:var(--crim);font-size:13px;font-weight:700;cursor:pointer}
+.del:hover{border-color:var(--crim);background:var(--crim-l)}
+dialog.confirm{width:min(92vw,440px);border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--card);color:var(--ink)}
+dialog.confirm::backdrop{background:rgba(0,0,0,.55)}
+dialog.confirm h3{margin:0 0 8px;font-size:19px;overflow-wrap:anywhere}
+dialog.confirm p{margin:0 0 16px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+dialog.confirm .btns{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:16px}
+.btn.kill{min-height:44px;padding:0 18px;border-radius:10px;font-size:14px;background:#a6192e;border-color:#a6192e;color:#fff}
+.btn.kill:disabled{opacity:.4;cursor:default}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:70;background:var(--teal-d);color:#fff;border-radius:12px;padding:13px 20px;font-size:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:min(92vw,480px)}
 .toast.bad{background:#a6192e}
 .toast[hidden]{display:none}
-@media(max-width:560px){.grid th:first-child{min-width:170px;max-width:170px}.grid .addrow form{flex-direction:column}.grid .addrow .inp{width:100%}.edit{padding:0 14px}.acts{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}}
+@media(max-width:560px){.grid th:first-child{min-width:170px;max-width:170px}.who{flex-wrap:wrap;gap:4px}.del{margin-left:-10px}.grid .addrow form{flex-direction:column}.grid .addrow .inp{width:100%}.edit{padding:0 14px}.acts{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}}
 </style>
 
 <style>
@@ -465,6 +475,7 @@ details.removed summary{cursor:pointer;color:var(--mut);font-size:13px;font-weig
 
 <!-- ============ SETTINGS ============ -->
 <section class="view" id="v-admin"><div id="setBody"></div></section>
+<dialog class="confirm" id="delBox"></dialog>
 
 <div id="setupOverlay" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:60;overflow:auto"></div>
 
@@ -820,13 +831,14 @@ function paintSettings(){
  const needs=(l,c)=>{const t=c==="QAF-34"?"wash_station":FORMS[c].asset_type;
   return t==="cold_unit"?(l.cold_units.length?"":"a cooler"):t==="wash_station"?(l.wash_stations.length?"":"a wash sink"):""};
  const addRow=(id,type,ph,label,cols)=>'<tr class="addrow"><th scope="row"><form data-new="'+id+'" novalidate><input class="inp" id="'+id+'" type="'+type+'" maxlength="60" placeholder="'+ph+'" aria-label="'+ph+'"><button class="btn go">'+label+'</button></form></th><td colspan="'+cols+'"></td></tr>';
+ const del=(type,x)=>'<button class="del" data-del="'+type+'" data-id="'+x.id+'" aria-label="Delete '+q(x.name)+'">Delete</button>';
  const removed=(list,path,sub)=>list.length?'<details class="removed"><summary>Removed ('+list.length+')</summary><div class="rows">'+list.map(x=>
-   '<div class="item"><span class="tx"><b>'+q(x.name)+'</b><small>'+q(sub(x))+'</small></span><button class="btn quiet" data-restore="'+x.id+'" data-path="'+path+'">Restore</button></div>').join("")+'</div></details>':'';
+   '<div class="item"><span class="tx"><b>'+q(x.name)+'</b><small>'+q(sub(x))+'</small></span><button class="btn quiet" data-restore="'+x.id+'" data-path="'+path+'">Restore</button>'+del(path==="/admin/locations/"?"loc":"ppl",x)+'</div>').join("")+'</div></details>':'';
 
  host.innerHTML='<div class="set wide">'+inviteBox()+
   '<h2 class="sec">Locations <span>Clear a form that a location never fills in. Click a name to change its stations and coolers.</span></h2>'+
   '<div class="grid"><table><thead><tr><th>Location</th>'+ORDER.map(c=>'<th scope="col"><b>'+c+'</b>'+FORMS[c].title.en+'</th>').join("")+'</tr></thead><tbody>'+
-   locs.map(l=>'<tr><th scope="row"><button class="name" data-edit="loc" data-id="'+l.id+'">'+q(l.name)+'</button><small>'+plural(l.stations.length,"station")+' · '+plural(l.cold_units.length,"cooler")+'</small></th>'+
+   locs.map(l=>'<tr><th scope="row"><div class="who"><div><button class="name" data-edit="loc" data-id="'+l.id+'">'+q(l.name)+'</button><small>'+plural(l.stations.length,"station")+' · '+plural(l.cold_units.length,"cooler")+'</small></div>'+del("loc",l)+'</div></th>'+
     ORDER.map(c=>{const n=needs(l,c);return n?'<td class="na" title="Add '+n+' first">–</td>':
      box('data-fl="'+l.id+'" data-fc="'+c+'"',l.off.indexOf(c)<0,false,l.name+", "+FORMS[c].title.en)}).join("")+'</tr>').join("")+
    addRow("newLoc","text","New location name","Add location",ORDER.length)+'</tbody></table></div>'+
@@ -835,13 +847,14 @@ function paintSettings(){
   '<h2 class="sec">Manager access <span>Tick a location to let that manager see its forms. Click a name to change it.</span></h2>'+
   '<div class="grid"><table><thead><tr><th>Manager</th>'+locs.map(l=>'<th scope="col"><b>'+q(l.name)+'</b></th>').join("")+'</tr></thead><tbody>'+
    users.map(u=>{const admin=u.role==="admin";
-    return'<tr><th scope="row"><button class="name" data-edit="ppl" data-id="'+u.id+'">'+q(u.name)+'</button>'+
-     (admin?' <span class="tag t-adm">Admin</span>':'')+(u.has_password?'':' <span class="tag t-pend">Invite pending</span>')+'<small>'+q(u.email)+'</small></th>'+
+    return'<tr><th scope="row"><div class="who"><div><button class="name" data-edit="ppl" data-id="'+u.id+'">'+q(u.name)+'</button>'+
+     (admin?' <span class="tag t-adm">Admin</span>':'')+(u.has_password?'':' <span class="tag t-pend">Invite pending</span>')+'<small>'+q(u.email)+'</small></div>'+(u.email===S.mgr.email?'':del("ppl",u))+'</div></th>'+
      locs.map(l=>box('data-u="'+u.id+'" data-l="'+l.id+'"',admin||u.locations.indexOf(l.id)>=0,admin,u.name+", "+l.name)).join("")+'</tr>'}).join("")+
    addRow("newMgr","email","New manager email","Add manager",locs.length)+'</tbody></table></div>'+
   removed(SET.users.filter(u=>!u.active),"/admin/users/",u=>u.email)+'</div>';
 
  host.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openEditor(b.dataset.edit,b.dataset.id));
+ host.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>askDelete(b.dataset.del,b.dataset.id));
  host.querySelectorAll("[data-fc]").forEach(cb=>cb.onchange=async function(){
   const l=SET.locs.find(x=>x.id===cb.dataset.fl),code=cb.dataset.fc,used=cb.checked;
   cb.disabled=true;
@@ -919,7 +932,7 @@ function paintLocEditor(host){
   LISTS.map(([key,title,help,ph])=>'<fieldset><legend>'+title+'</legend><p class="help">'+help+'</p><div class="tokens" data-tokens="'+key+'">'+tokens(key)+'</div>'+
    '<div class="adder"><input class="inp" data-add="'+key+'" value="'+q(d.pending[key])+'" placeholder="'+ph+'" aria-label="Add to '+title+'"><button type="button" class="btn quiet" data-addbtn="'+key+'">Add</button></div></fieldset>').join("")+
   '<div class="acts"><div class="formerr" id="edErr" role="alert"></div>'+
-   '<button type="button" class="btn danger" id="edRemove">Remove location</button>'+
+   '<button type="button" class="btn danger" id="edRemove">Delete location</button>'+
    '<span class="right"><button type="button" class="btn quiet" id="edCancel">Cancel</button><button class="btn go" id="edSave">Save changes</button></span></div></form></div>';
 
  const el=id=>document.getElementById(id);
@@ -940,10 +953,7 @@ function paintLocEditor(host){
   const r=await POST("/admin/locations/"+d.id,{name:d.name,unit:d.unit,stations:d.stations,cold_units:d.cold_units,wash_stations:d.wash_stations,off:d.off});
   if(!r.ok){btn.disabled=false;el("edErr").textContent=r.error==="network"?"No connection. Not saved.":r.error;return}
   await settingsChanged("Saved.")};
- twoClick(el("edRemove"),"Click again to remove",async function(){
-  const r=await POST("/admin/locations/"+d.id,{active:false});
-  if(!r.ok){toast(r.error,true);return}
-  await settingsChanged("Location removed. Its records are kept.")})}
+ el("edRemove").onclick=()=>askDelete("loc",d.id)}
 
 function paintUserEditor(host){
  const d=SET.edit,u=SET.users.find(x=>x.id===d.id),self=!!u&&u.email===S.mgr.email,locs=SET.locs.filter(l=>l.active);
@@ -956,7 +966,7 @@ function paintUserEditor(host){
   (admin?'':'<fieldset><legend>Locations</legend><p class="help"><button type="button" class="btn quiet" id="edAll">'+(d.locations.length>=locs.length?"Clear all":"Select all")+'</button></p><div class="picks">'+
    locs.map(l=>'<label class="pick"><input type="checkbox" data-loc="'+l.id+'"'+(d.locations.indexOf(l.id)>=0?' checked':'')+'><span>'+q(l.name)+'</span></label>').join("")+'</div></fieldset>')+
   '<div class="acts"><div class="formerr" id="edErr" role="alert"></div>'+
-   (u&&!self?'<button type="button" class="btn danger" id="edRemove">Remove</button>':'')+
+   (u&&!self?'<button type="button" class="btn danger" id="edRemove">Delete manager</button>':'')+
    (u&&!u.has_password&&u.setup_token?'<button type="button" class="btn quiet" id="edLink">Show invite link</button>':'')+
    (u&&u.has_password&&!self?'<button type="button" class="btn quiet" id="edReset">Reset password</button>':'')+
    '<span class="right"><button type="button" class="btn quiet" id="edCancel">Cancel</button><button class="btn go" id="edSave">Save changes</button></span></div></form></div>';
@@ -983,11 +993,29 @@ function paintUserEditor(host){
   if(!r.ok){toast(r.error,true);return}
   SET.invite={token:r.setup_token,label:"Password reset. Send this one-time link to "+u.email};
   await settingsChanged("Password reset.")});
- twoClick(el("edRemove"),"Click again to remove",async function(){
-  const r=await POST("/admin/users/"+d.id,{active:false});
-  if(!r.ok){toast(r.error,true);return}
-  await settingsChanged("Manager removed.")});
+ if(el("edRemove"))el("edRemove").onclick=()=>askDelete("ppl",d.id);
  wireInvite(host)}
+
+// As on GitHub, the Delete button unlocks only after you type the word.
+function askDelete(type,id){
+ const isLoc=type==="loc",x=(isLoc?SET.locs:SET.users).find(y=>y.id===id),box=document.getElementById("delBox");
+ box.innerHTML='<form novalidate><h3>Delete '+q(x.name)+'?</h3><p>'+(isLoc
+   ?"This location leaves the tablets, the dashboard and Settings. Its filled-in logs stay in the database."
+   :q(x.email)+" loses access at once. Their signatures stay on old sheets.")+' <b>You cannot undo this.</b></p>'+
+  '<label class="field">Type delete to confirm<input class="inp" id="delWord" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'+
+  '<div class="formerr" id="delErr" role="alert"></div>'+
+  '<div class="btns"><button type="button" class="btn quiet" id="delNo">Cancel</button><button class="btn kill" id="delYes" disabled>Delete '+(isLoc?"location":"manager")+'</button></div></form>';
+ const word=box.querySelector("#delWord"),yes=box.querySelector("#delYes"),typed=()=>word.value.trim().toLowerCase()==="delete";
+ word.oninput=()=>yes.disabled=!typed();
+ box.querySelector("#delNo").onclick=()=>box.close();
+ box.querySelector("form").onsubmit=async function(e){e.preventDefault();
+  if(!typed())return;
+  yes.disabled=true;
+  const r=await POST((isLoc?"/admin/locations/":"/admin/users/")+id,{delete:true});
+  if(!r.ok){yes.disabled=false;box.querySelector("#delErr").textContent=r.error==="network"?"No connection. Nothing was deleted.":r.error;return}
+  box.close();SET.invite=null;
+  await settingsChanged(isLoc?"Location deleted.":"Manager deleted.")};
+ box.showModal();word.focus()}
 
 const setupUrl=token=>location.origin+"/?setup="+token;
 function inviteBox(){const v=SET.invite;
