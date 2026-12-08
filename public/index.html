@@ -197,7 +197,7 @@ table.log tr:nth-child(even) td{background:rgba(0,0,0,.015)}
 .cell{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:7px;
  padding:10px 8px;font-size:15px;font-weight:600;min-height:44px}
 .cell::placeholder{color:var(--mut);opacity:.55;font-weight:600}
-.cell:hover{border-color:var(--border-strong,#c9d3d8)}
+.cell:hover{border-color:var(--mut)}
 .cell:focus{outline:0;border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-l);background:var(--card)}
 .cell.num{text-align:center;font-variant-numeric:tabular-nums}
 .cell.bad{background:var(--crim-l);border-color:var(--crim);color:var(--crim)}
@@ -914,7 +914,7 @@ function fieldCell(col,r,idx,kk){
  const bad=col.fail_when?(v===col.fail_when):badVal(col,v);
  if(col.type==="choice")return'<div class="chips">'+col.options.map(o=>'<button class="chip'+(o.tone?" "+o.tone:"")+'" data-i="'+idx+'" data-k="'+k+'" data-v="'+o.v+'" aria-pressed="'+(v===o.v)+'">'+L(o)+'</button>').join("")+'</div>';
  if(col.type==="time_ampm"){const ak=(k==="time"?"ampm":"ampm_"+k),av=r[ak]||"am";
-  return'<span style="display:inline-flex;align-items:center"><input class="cell num" style="width:58px" data-i="'+idx+'" data-k="'+k+'" value="'+v+'" placeholder="--:--" inputmode="numeric">'+
+  return'<span style="display:inline-flex;align-items:center"><input class="cell num" style="width:68px" data-i="'+idx+'" data-k="'+k+'" value="'+v+'" placeholder="--:--" inputmode="numeric">'+
    '<span class="ampm"><button data-i="'+idx+'" data-k="'+ak+'" data-v="am" aria-pressed="'+(av==="am")+'">AM</button><button data-i="'+idx+'" data-k="'+ak+'" data-v="pm" aria-pressed="'+(av==="pm")+'">PM</button></span></span>'}
  const num=["temp_f","number","date","initials"].includes(col.type);
  const w=col.type==="temp_f"?"62px":col.type==="initials"?"54px":col.type==="date"?"68px":col.type==="number"?"72px":"100%";
@@ -964,8 +964,8 @@ function renderCards(f,sh){
    '<div style="grid-column:1/-1"><label>Food item</label><input class="inp" style="width:100%" data-ci="'+i+'" data-ck2="name" value="'+(it.name||"")+'" placeholder="e.g. Hot catering — roasted vegetables"></div>'+
    ['dep','arr'].map((p,pi)=>{const stg=f.stages[pi],bad=pi?aB:dB;
     return'<div><label>'+L(stg.label)+' — time / temp / init</label><span style="display:flex;gap:5px">'+
-     '<input class="cell num" style="width:58px;border-color:var(--line)" data-ci="'+i+'" data-ck2="'+p+'_time" value="'+(it[p+"_time"]||"")+'" placeholder="--:--">'+
-     '<input class="cell num '+(bad?"bad":it[p+"_temp"]?"good":"")+'" style="width:60px;border-color:var(--line)" data-ci="'+i+'" data-ck2="'+p+'_temp" value="'+(it[p+"_temp"]||"")+'" placeholder="°F">'+
+     '<input class="cell num" style="width:68px;border-color:var(--line)" data-ci="'+i+'" data-ck2="'+p+'_time" value="'+(it[p+"_time"]||"")+'" placeholder="--:--">'+
+     '<input class="cell num '+(bad?"bad":it[p+"_temp"]?"good":"")+'" style="width:68px;border-color:var(--line)" data-ci="'+i+'" data-ck2="'+p+'_temp" value="'+(it[p+"_temp"]||"")+'" placeholder="°F">'+
      '<input class="cell num" style="width:50px;border-color:var(--line)" data-ci="'+i+'" data-ck2="'+p+'_init" value="'+(it[p+"_init"]||"")+'" placeholder="––"></span>'+
      (bad?'<div class="rowflag">'+(pi?"Out of range on arrival":"Do not transport — 42–134°F")+'</div>':'')+'</div>'}).join("")+
    '<div><label>'+L(f.handling.label)+'</label><div class="boxg">'+f.handling.options.map(o=>
