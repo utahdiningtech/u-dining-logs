@@ -29,7 +29,7 @@ Each definition carries:
 
 **Dashboard** — what a manager sees, behind an email + PIN sign-in. Scoped to the locations that manager is mapped to. Shows what's overdue by cadence, what's out of range, what's missing a corrective action. Open any sheet to read its entries, then verify to lock it read-only. "Export for auditor" renders the sheet back into the Compass paper layout.
 
-**Managers** — admin page mapping manager emails to locations.
+**Settings** — admin only. Add, edit, remove and restore locations (stations, coolers, wash sinks, forms in use) and managers. A removed location is hidden, and its records stay in the database. An admin sees every location.
 
 ## Known gaps before this is real
 
