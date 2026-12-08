@@ -1119,7 +1119,24 @@ function tick(){const d=new Date(),el=document.getElementById("clock");if(!el)re
  const dd=String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0")+"/"+d.getFullYear();
  let h=d.getHours();const m=String(d.getMinutes()).padStart(2,"0"),ap=h<12?"AM":"PM";
  h=(h%12)||12;
- el.textContent=day+" "+dd+" · "+h+":"+m+" "+ap}
+ el.textContent=day+" "+dd+" · "+h+":"+m+" "+ap;
+ tickBlankRows()}
+// A tablet can sit open for hours. The rows nobody has filled follow the clock
+// so they never show a stale time; rows with real content in them are left
+// exactly as recorded, and so is whichever cell is being typed in right now.
+function tickBlankRows(){
+ if(!S.open)return;
+ const i=INST.find(x=>x.id===S.open);if(!i)return;
+ const f=FORMS[i.code],sh=S.sheets[S.open];if(!sh||!sh.rows)return;
+ prefillRows(f,sh);
+ const act=document.activeElement;
+ sh.rows.forEach(function(r,ix){
+  if(!r._auto)return;
+  ["date","time"].forEach(function(k){
+   const el=document.querySelector('#sheetHost input[data-i="'+ix+'"][data-k="'+k+'"]');
+   if(el&&el!==act&&el.value!==r[k])el.value=r[k]});
+  document.querySelectorAll('#sheetHost .ampm button[data-i="'+ix+'"][data-k="ampm"]').forEach(function(b){
+   b.setAttribute("aria-pressed",String(b.dataset.v===r.ampm))})})}
 tick();setInterval(tick,30000);
 function renderAll(){renderStation();if(S.view==="manager")renderManager()}
 
