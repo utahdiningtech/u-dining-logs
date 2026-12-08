@@ -735,6 +735,27 @@ function renderSheet(id){
   '<button class="btn sv" id="submitBtn" style="margin-left:auto"'+((blocked||vErr)?' disabled':'')+'>Submit</button></div></div>';
  return h}
 
+function nowStamp(){const d=new Date();let h=d.getHours();const ap=h<12?"am":"pm";
+ h=h%12;if(!h)h=12;
+ return{date:(d.getMonth()+1)+"/"+String(d.getDate()).padStart(2,"0"),
+        time:h+":"+String(d.getMinutes()).padStart(2,"0"),ampm:ap}}
+// Stamps the row the assistant is typing into, and writes straight to those two
+// inputs rather than re-rendering, which would take the caret out of the cell
+// they are mid-way through. Only the generic "date" and "time" columns get a
+// stamp: cook time, cooling start and expiry are not now.
+function stampRow(f,sh,idx){const cols=f.columns||[],r=sh.rows[idx];if(!r)return;
+ const has=k=>cols.some(c=>c.key===k);
+ const st=nowStamp();let touched=false;
+ if(has("date")&&!r.date){r.date=st.date;touched=true;
+  const el=document.querySelector('#sheetHost input[data-i="'+idx+'"][data-k="date"]');
+  if(el&&!el.value)el.value=st.date}
+ if(has("time")&&!r.time){r.time=st.time;r.ampm=r.ampm||st.ampm;touched=true;
+  const el=document.querySelector('#sheetHost input[data-i="'+idx+'"][data-k="time"]');
+  if(el&&!el.value)el.value=st.time;
+  document.querySelectorAll('#sheetHost .ampm button[data-i="'+idx+'"][data-k="ampm"]').forEach(function(b){
+   b.setAttribute("aria-pressed",String(b.dataset.v===r.ampm))})}
+ return touched}
+
 function fieldCell(col,r,idx,kk){
  const k=kk||col.key,v=r[k]==null?"":r[k];
  const bad=col.fail_when?(v===col.fail_when):badVal(col,v);
@@ -816,7 +837,10 @@ function wireSheet(){
   renderStation();
   if(S.online)loadLiveForLocation(i.loc.id).then(renderStation);};
  document.querySelectorAll("#sheetHost input.cell,#sheetHost .inp").forEach(el=>{
-  if(el.dataset.i!=null)el.oninput=()=>{sh.rows[+el.dataset.i][el.dataset.k]=el.value;refresh()};
+  if(el.dataset.i!=null)el.oninput=()=>{const ix=+el.dataset.i;
+   sh.rows[ix][el.dataset.k]=el.value;
+   if(el.value&&el.dataset.k!=="date"&&el.dataset.k!=="time")stampRow(f,sh,ix);
+   refresh()};
   else if(el.dataset.ci!=null&&el.dataset.ck2)el.oninput=()=>{sh.items[+el.dataset.ci][el.dataset.ck2]=el.value;refresh()}});
  document.querySelectorAll("#sheetHost .chip,#sheetHost .ampm button").forEach(b=>b.onclick=()=>{sh.rows[+b.dataset.i][b.dataset.k]=b.dataset.v;refresh()});
  document.querySelectorAll("#sheetHost input[data-cbox]").forEach(b=>b.onchange=()=>{const it=sh.items[+b.dataset.ci],k=b.dataset.cbox;
