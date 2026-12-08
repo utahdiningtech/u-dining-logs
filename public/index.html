@@ -310,6 +310,10 @@ table.log tr:nth-child(even) td{background:rgba(0,0,0,.015)}
 .pf-foot{position:sticky;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);margin:0 -14px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-radius:0 0 14px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;box-shadow:0 -6px 16px rgba(16,35,42,.07)}
 .pf-foot .msg{flex:1;min-width:140px;font-size:13px;font-weight:700;color:var(--mut)}
 .pf-foot .msg.bad{color:var(--crim)}.pf-foot .msg.ok{color:var(--grn)}
+.savecol{width:96px}
+.savetag{display:block;font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap;min-height:14px}
+.savetag.ok{color:var(--grn)}.savetag.go{color:var(--mut)}
+.savetag.wait{color:var(--amb)}.savetag.bad{color:var(--crim)}
 .pf-foot .btn{min-height:48px;font-size:14.5px;padding:0 18px}
 .pf-foot .btn.sv{min-width:170px;font-size:16px;margin-left:auto}
 
@@ -762,7 +766,7 @@ function POST(p,b){return API(p,{method:"POST",body:JSON.stringify(b||{})})}
 
 /* ============ STATE & NAV ============ */
 const S={view:"station",lang:"en",loc:"khv",sta:"Hot Line 1",open:null,online:true,sheets:{},signed:{},filter:"all",limit:25,
- unlocked:false,staPicked:false,gateLoc:null,justSubmitted:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null,adm:null,unitOnly:false,
+ unlocked:false,staPicked:false,gateLoc:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null,adm:null,unitOnly:false,
  live:{},rev:{id:null,sheet:null,entries:[]},revSheet:null,liveFor:null,liveBusy:false};
 try{if(localStorage.getItem("udl_lang")==="es")S.lang="es"}catch(e){}
 function L(o){return (o&&(o[S.lang]||o.en))||""}
@@ -1131,6 +1135,91 @@ function renderStation(){
 function sheet(id){if(!S.sheets[id]){const i=INST.find(x=>x.id===id),f=FORMS[i.code];
  S.sheets[id]=f.layout==="cards"?{items:[{handling:[],corrective:[]}]}:f.layout==="checklist"?{ck:{},broken:{}}:{rows:[{},{},{},{},{},{}]}}
  return S.sheets[id]}
+/* ============ AUTOSAVE ============
+   There is no Submit button. Nobody taps one six times a shift, and the ones
+   who do tap it late, so every timestamp ends up wrong. A row saves itself a
+   moment after the typing stops, the way a paper sheet is simply written on.
+   Rows already saved stay on screen for the rest of the day, so an assistant
+   can see what has been done and does not log the same check twice. */
+function serverSheetId(i){const f=FORMS[i.code];
+ return [i.code,i.loc.id,f.scope==="station"?i.target:"",f.scope==="asset"?i.target:"",
+         periodKeyFor(f.sheet_period)].join("|")}
+// Pull back what is already on today's sheet, so the day is visible on open.
+async function loadSheetEntries(inst,f,sh){
+ sh._loading=true;
+ const r=await API("/entries?sheet="+encodeURIComponent(serverSheetId(inst)));
+ sh._loading=false;sh._loaded=true;
+ if(!r.ok)return;
+ const got=r.entries||[];
+ if(f.layout==="checklist"){const last=got[got.length-1];
+  if(last){sh.ck=last.data.checked||{};sh.broken=last.data.broken||{};sh._id=last.id;sh._state="saved";sh._at=last.created_at}}
+ else if(f.layout==="cards"){
+  const items=got.map(function(e){const it=Object.assign({handling:[],corrective:[]},e.data);
+   it._id=e.id;it._state="saved";it._at=e.created_at;return it});
+  sh.items=items.concat([{handling:[],corrective:[]}])}
+ else{const rows=got.map(function(e){const r2=Object.assign({},e.data);
+   r2._id=e.id;r2._state="saved";r2._at=e.created_at;return r2});
+  const blanks=[];for(let n=0;n<Math.max(2,6-rows.length);n++)blanks.push({});
+  sh.rows=rows.concat(blanks)}}
+// Everything the sheet would send, each piece tied to the object it came from
+// so a second edit updates that entry instead of adding another.
+function savable(f,sh){
+ if(f.layout==="checklist"){
+  const any=Object.values(sh.ck||{}).some(Boolean)||Object.values(sh.broken||{}).some(Boolean);
+  return any?[{src:sh,data:{checked:sh.ck,broken:sh.broken}}]:[]}
+ if(f.layout==="cards")return (sh.items||[]).filter(it=>has(it.name)).map(it=>({src:it,data:clean(Object.assign({},sh.head,it))}));
+ return (sh.rows||[]).filter(r=>rowStarted(f,r)).map(r=>({src:r,data:clean(r)}))}
+function clean(o){const out={};Object.keys(o).forEach(k=>{if(k.charAt(0)!=="_")out[k]=o[k]});return out}
+function sig(d){try{return JSON.stringify(d)}catch(e){return String(Math.random())}}
+let saveTimer=null;
+function queueSave(){clearTimeout(saveTimer);saveTimer=setTimeout(runSave,1200)}
+async function runSave(){
+ const id=S.open;if(!id)return;
+ const inst=INST.find(x=>x.id===id);if(!inst)return;
+ const f=FORMS[inst.code],sh=S.sheets[id];if(!sh)return;
+ if(instStatus(inst).s==="verified")return;
+ const recs=savable(f,sh).filter(function(rec){
+  const now=sig(rec.data);
+  return rec.src._state!=="saving"&&rec.src._sig!==now});
+ if(!recs.length)return;
+ recs.forEach(function(rec){rec.src._state="saving"});
+ paintSaves();
+ for(const rec of recs){
+  const row=rec.data,fix=Array.isArray(row.corrective)?row.corrective.join(", "):row.corrective;
+  const flag=f.layout==="checklist"?0:(rowFlagged(f,row)?1:0);
+  const init=row.initials||row.init||row.i1||row.dep_init||null;
+  let r;
+  if(rec.src._id)r=await POST("/entries/update",{id:rec.src._id,data:row,initials:init,flagged:flag,corrective:fix||null});
+  else r=await POST("/entries",{form_code:inst.code,location:inst.loc.id,
+   station:f.scope==="station"?inst.target:"",asset:f.scope==="asset"?inst.target:"",
+   period:f.sheet_period,data:row,initials:init,flagged:flag,corrective:fix||null,
+   device:"station:"+inst.loc.id+"/"+(inst.target||"-")});
+  if(r.ok){if(r.id)rec.src._id=r.id;
+   rec.src._state="saved";rec.src._sig=sig(row);rec.src._at=nowStamp().time+" "+nowStamp().ampm}
+  else{rec.src._state=r.error==="network"?"waiting":"error";rec.src._why=r.error}}
+ keepDrafts();paintSaves();
+ if(S.open===id)loadLiveForLocation(inst.loc.id)}
+// A row's own state, written straight into the page so the caret stays put.
+function paintSaves(){
+ const id=S.open;if(!id)return;const sh=S.sheets[id];if(!sh)return;
+ const f=FORMS[(INST.find(x=>x.id===id)||{code:""}).code];if(!f)return;
+ const list=f.layout==="cards"?(sh.items||[]):f.layout==="checklist"?[sh]:(sh.rows||[]);
+ list.forEach(function(r,idx){
+  const el=document.querySelector('#sheetHost [data-save="'+idx+'"]');if(!el)return;
+  const st=r._state||"";
+  el.className="savetag "+(st==="saved"?"ok":st==="saving"?"go":st==="waiting"?"wait":st==="error"?"bad":"");
+  el.textContent=st==="saved"?("Saved "+(r._at||"")):st==="saving"?"Saving\u2026":
+   st==="waiting"?"Waiting for signal":st==="error"?(r._why||"Not saved"):""});
+ const foot=document.getElementById("footMsg");
+ if(foot&&!foot.getAttribute("data-result")){
+  const n=list.filter(r=>r._state==="waiting"||r._state==="error").length;
+  const saved=list.filter(r=>r._state==="saved").length;
+  const busy=list.some(r=>r._state==="saving");
+  foot.className="msg"+(n?" bad":saved?" ok":"");
+  foot.textContent=n?(n+" row"+(n>1?"s":"")+" not sent yet \u2014 they will go when the signal is back")
+   :busy?"Saving\u2026":saved?(saved+" entr"+(saved>1?"ies":"y")+" saved on today\u2019s sheet")
+   :"Fill in a row \u2014 it saves itself"}}
+
 // Unsent work survives a reload or a flat battery, until the day turns over.
 function keepDrafts(){try{localStorage.setItem("udl_drafts",JSON.stringify({day:periodKeyFor("day"),sheets:S.sheets}))}catch(e){}}
 try{const d=JSON.parse(localStorage.getItem("udl_drafts"));if(d&&d.day===periodKeyFor("day"))S.sheets=d.sheets}catch(e){}
@@ -1166,10 +1255,13 @@ function prefillRows(f,sh){const cols=f.columns||[];
    r._auto=true}})}
 const needsFix=(f,items)=>items.filter(it=>has(it.name)&&rowFlagged(f,it)&&!(it.corrective||[]).length).length;
 // Why Submit is not available, or null when it is.
+// A warning, never a gate. Blocking someone from recording a 125°F until they
+// fill a box is how 142°F gets written down instead. The reading saves, stays
+// red, and reaches the manager flagged.
 function blocker(f,sh){
  const n=f.layout==="cards"?needsFix(f,sh.items):(sh.rows||[]).filter(r=>rowNeedsAction(f,r)).length;
- if(n)return{bad:true,msg:"⚠ "+(S.lang==="es"?n+" fuera de rango. Falta la acción correctiva":n+" out of range. Corrective action required")};
- const v=validate(f,sh);return v?{msg:v}:null}
+ if(n)return{bad:true,msg:"\u26a0 "+(S.lang==="es"?n+" fuera de rango \u2014 falta la acción correctiva":n+" out of range \u2014 corrective action still needed")};
+ return null}
 function validate(f,sh){
  const es=S.lang==="es";
  if(f.layout==="checklist"){
@@ -1206,6 +1298,11 @@ function paperHead(f,i,sh,lv){
 
 function renderSheet(id){
  const i=INST.find(x=>x.id===id),f=FORMS[i.code],sh=sheet(id),st=instStatus(i);
+ // What is already on today's sheet comes back before anything is drawn, so an
+ // assistant opens the log and sees the day so far rather than a blank page.
+ if(!sh._loaded&&!sh._loading&&S.online){
+  loadSheetEntries(i,f,sh).then(function(){if(S.open===id)renderStation()});
+  return '<div class="pf"><div class="gate"><p>'+(S.lang==="es"?"Abriendo la hoja de hoy\u2026":"Opening today\u2019s sheet\u2026")+'</p></div></div>'}
  prefillRows(f,sh);
  const es=S.lang==="es",locked=st.s==="verified";
  let h='<div class="pf"><div class="pf-bar"><button class="pf-back" id="backBtn">← '+(es?"Todos los registros":"All logs")+'</button>'+
@@ -1219,11 +1316,9 @@ function renderSheet(id){
  if(f.signoff==="roles")h+=renderRoleSignoff(f,sh);
  h+='<div class="pf-legal"><span>'+(f.src==="local"?(es?"Formulario local":"Locally made form"):(es?"Consulte la hoja de instrucciones de este registro.":"Please refer to this log’s instruction sheet for standards and corrective actions."))+'</span><span>Form '+f.code+'</span></div>';
  const b=locked?{msg:es?"Hoja firmada. Está cerrada.":"This sheet is signed and locked."}:blocker(f,sh);
- const sub=S.justSubmitted;S.justSubmitted=null;
- const msg=sub?sub.msg:b?b.msg:(es?"Listo para enviar":"Ready to submit");
+ const msg=b?b.msg:(es?"Escribe una fila \u2014 se guarda sola":"Fill in a row \u2014 it saves itself");
  h+='<div class="pf-foot">'+(f.layout==="checklist"?'':'<button class="btn" id="addRow">+ '+(f.layout==="cards"?(es?"Alimento":"Add food item"):(es?"Fila":"Add row"))+'</button>')+
-  '<div class="msg'+((sub?sub.bad:b&&b.bad)?' bad':sub?' ok':'')+'" id="footMsg" role="status"'+(sub?' data-result="1"':'')+'>'+msg+'</div>'+
-  '<button class="btn sv" id="submitBtn"'+(locked||b?' disabled':'')+'>'+(es?"Enviar":"Submit")+'</button></div></div>';
+  '<div class="msg'+(b&&b.bad?' bad':'')+'" id="footMsg" role="status">'+msg+'</div></div></div>';
  return h}
 
 function nowStamp(now){const u=utahNow(now),ap=u.h<12?"am":"pm",h=u.h%12||12;
@@ -1288,7 +1383,7 @@ function renderRows(f,sh){
  let head="";
  const band=BANDS[f.code];
  if(band)head+='<tr>'+band.map(([n,t])=>'<th class="instr"'+(n>1?' colspan="'+n+'"':'')+'>'+(t?L(t):'')+'</th>').join("")+'</tr>';
- head+='<tr>'+cols.map(x=>'<th'+(x.gs?' class="gs"':'')+'>'+bi(x.c.label)+'</th>').join("")+(f.corrective?'<th class="gs">'+bi(f.corrective.label)+'</th>':'')+'</tr>';
+ head+='<tr>'+cols.map(x=>'<th'+(x.gs?' class="gs"':'')+'>'+bi(x.c.label)+'</th>').join("")+(f.corrective?'<th class="gs">'+bi(f.corrective.label)+'</th>':'')+'<th class="gs savecol"></th></tr>';
  const span=cols.length+(f.corrective?1:0);
  // Receiving and chicken sheets have no corrective column, so one opens under
  // a row that is out of range.
@@ -1296,8 +1391,9 @@ function renderRows(f,sh){
  let body="";
  sh.rows.forEach((r,idx)=>{
   body+='<tr class="row'+(idx%2?' alt':'')+'">'+cols.map(x=>'<td'+(x.gs?' class="gs"':'')+'>'+fieldCell(x.c,r,idx,x.k)+'</td>').join("")+
-   (f.corrective?'<td class="gs'+(rowNeedsAction(f,r)?" req":"")+'" data-fixcell="'+idx+'">'+fieldCell({key:"corrective",type:"text"},r,idx,"corrective")+'</td>':'')+'</tr>';
-  if(under)body+='<tr class="fixrow" data-fixrow="'+idx+'"'+(rowFlagged(f,r)?'':' hidden')+'><td colspan="'+span+'"><label>'+L(PT("Corrective action","Acción correctiva"))+
+   (f.corrective?'<td class="gs'+(rowNeedsAction(f,r)?" req":"")+'" data-fixcell="'+idx+'">'+fieldCell({key:"corrective",type:"text"},r,idx,"corrective")+'</td>':'')+
+   '<td class="gs savecol"><span class="savetag" data-save="'+idx+'"></span></td></tr>';
+  if(under)body+='<tr class="fixrow" data-fixrow="'+idx+'"'+(rowFlagged(f,r)?'':' hidden')+'><td colspan="'+(span+1)+'"><label>'+L(PT("Corrective action","Acción correctiva"))+
    '<input class="cell" data-i="'+idx+'" data-k="corrective" value="'+q(r.corrective)+'"></label></td></tr>'});
  return'<div class="tblwrap"><table><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'}
 
@@ -1374,10 +1470,11 @@ function paint(){
  if(f.layout==="cards")view.items.forEach((it,n)=>{
   ["dep","arr"].forEach(p=>{const el=host.querySelector('[data-flag="'+n+'-'+p+'"]');if(el)el.textContent=tripFlag(f,it,p)});
   const box=host.querySelector('[data-fixbox="'+n+'"]');if(box)box.classList.toggle("req",has(it.name)&&rowFlagged(f,it)&&!(it.corrective||[]).length)});
- const b=blocker(f,view),msg=document.getElementById("footMsg"),btn=document.getElementById("submitBtn");
+ const b=blocker(f,view),msg=document.getElementById("footMsg");
  const locked=instStatus(i).s==="verified";
- if(msg&&!locked&&!msg.getAttribute("data-result")){msg.textContent=b?b.msg:(S.lang==="es"?"Listo para enviar":"Ready to submit");msg.className="msg"+(b&&b.bad?" bad":"")}
- if(btn&&btn.dataset.busy!=="1")btn.disabled=locked||!!blocker(f,sh)&&!typing;
+ if(msg&&!locked&&b)  {msg.textContent=b.msg;msg.className="msg bad"}
+ paintSaves();
+ if(!locked)queueSave();
  keepDrafts()}
 
 function edited(){const m=document.getElementById("footMsg");if(m&&m.removeAttribute)m.removeAttribute("data-result");paint()}
@@ -1387,7 +1484,6 @@ function wireSheet(){
   const el=e.target.closest&&e.target.closest("button,input");if(!el)return;
   const d=el.dataset;
   if(el.id==="backBtn"){padHide();S.open=null;renderStation();return}
-  if(el.id==="submitBtn")return submitSheet(i,f,sh);
   if(el.id==="addRow"){padHide();if(f.layout==="cards")sh.items.push({handling:[],corrective:[]});else sh.rows.push({});
    const wrap=host.querySelector(".tblwrap"),x=wrap?wrap.scrollLeft:0,y=window.scrollY;
    renderStation();const w=host.querySelector(".tblwrap");if(w)w.scrollLeft=x;window.scrollTo(0,y);keepDrafts();return}
@@ -1470,40 +1566,6 @@ function padKey(key){
 /* ---------- submit ---------- */
 // One request per record. A record leaves the screen only after the server has
 // it; anything refused or unsent stays typed in.
-async function submitSheet(inst,f,sh){
- if(blocker(f,sh))return paint();
- padHide();
- const btn=document.getElementById("submitBtn"),es=S.lang==="es";
- btn.disabled=true;btn.dataset.busy="1";btn.textContent=es?"Enviando…":"Sending…";
- let records;
- if(f.layout==="checklist")records=[{src:null,data:{checked:sh.ck,broken:sh.broken}}];
- else if(f.layout==="cards")records=sh.items.filter(it=>has(it.name)).map(it=>({src:it,data:Object.assign({},sh.head,it)}));
- else records=sh.rows.filter(r=>rowStarted(f,r)).map(r=>{const out={};Object.keys(r).forEach(k=>{if(k.charAt(0)!=="_")out[k]=r[k]});return{src:r,data:out}});
- if(f.signoff==="roles"&&sh.roles&&records.length){const named={};
-  Object.keys(sh.roles).forEach(k=>{const[a,b]=k.split("-");if(has(sh.roles[k]))named[f.signoff_roles[a]+" "+f.signoff_phases[b]]=sh.roles[k]});
-  records[0].data.signoff=named}
- let sent=0,error=null;
- for(const rec of records){
-  const row=rec.data,fix=Array.isArray(row.corrective)?row.corrective.join(", "):row.corrective;
-  const r=await POST("/entries",{form_code:inst.code,location:inst.loc.id,
-   station:f.scope==="station"?inst.target:"",asset:f.scope==="asset"?inst.target:"",
-   period:f.sheet_period,data:row,initials:row.initials||row.init||row.i1||row.dep_init||null,
-   flagged:f.layout==="checklist"?0:(rowFlagged(f,row)?1:0),
-   corrective:fix||null,device:"station:"+inst.loc.id+"/"+(inst.target||"-")});
-  if(!r.ok){error=r.error;break}
-  sent++;
-  if(f.layout==="cards")sh.items.splice(sh.items.indexOf(rec.src),1);
-  else if(rec.src)sh.rows[sh.rows.indexOf(rec.src)]={}}
- if(!error){delete S.sheets[inst.id];
-  S.justSubmitted={msg:es?"✓ Enviado y guardado. Hoja en blanco lista.":"✓ Submitted and saved. Blank sheet ready."}}
- else{const why=error==="network"?(es?"Sin conexión.":"No connection."):error;
-  S.justSubmitted={bad:true,msg:why+" "+(es?"No enviado. Tus datos siguen aquí; presiona Enviar otra vez.":"Not sent. Your entries are still here. Press Submit again.")}}
- keepDrafts();
- if(S.open===inst.id)renderStation();
- if(sent){await loadLiveForLocation(inst.loc.id);if(!S.open||S.open===inst.id){const keep=document.getElementById("footMsg");
-  if(keep&&S.open)S.justSubmitted={msg:keep.textContent,bad:keep.className.indexOf("bad")>=0};
-  if(!document.activeElement||document.activeElement.tagName!=="INPUT")renderStation();else S.justSubmitted=null}}}
-
 /* ============ DASHBOARD ============ */
 const mgLoc=document.getElementById("mgLoc"),mgSta=document.getElementById("mgSta");
 mgLoc.innerHTML='<option value="all">All locations (6)</option>'+LOCS.map(l=>'<option value="'+l.id+'">'+l.name+'</option>').join("");

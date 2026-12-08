@@ -197,11 +197,40 @@ async function api(req, env, url) {
     ).bind(sheetId, form_code, location, station, asset, key).run();
     const locked = await env.DB.prepare(`SELECT status FROM sheets WHERE id = ?1`).bind(sheetId).first();
     if (locked && locked.status === "verified") return bad("That sheet is verified and locked.", 409);
-    await env.DB.prepare(
+    // The id goes back to the tablet so that editing the same row updates this
+    // entry instead of writing a second one.
+    const made = await env.DB.prepare(
       `INSERT INTO entries (sheet_id, data, initials, flagged, corrective, device)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6)`
-    ).bind(sheetId, JSON.stringify(data), initials || null, flagged ? 1 : 0, corrective || null, device || null).run();
-    return ok({ ok: true, sheet: sheetId });
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id, created_at`
+    ).bind(sheetId, JSON.stringify(data), initials || null, flagged ? 1 : 0, corrective || null, device || null).first();
+    return ok({ ok: true, sheet: sheetId, id: made && made.id, created_at: made && made.created_at });
+  }
+
+  /* --- a row already saved, edited again on the tablet --- */
+  if (p === "/entries/update" && method === "POST") {
+    const { id, data, initials, flagged, corrective } = body;
+    if (!id || !data) return bad("id and data are required.");
+    const row = await env.DB.prepare(
+      `SELECT e.id, s.status FROM entries e JOIN sheets s ON s.id = e.sheet_id WHERE e.id = ?1`
+    ).bind(id).first();
+    if (!row) return bad("No such entry.", 404);
+    if (row.status === "verified") return bad("That sheet is signed and locked.", 409);
+    await env.DB.prepare(
+      `UPDATE entries SET data = ?1, initials = ?2, flagged = ?3, corrective = ?4 WHERE id = ?5`
+    ).bind(JSON.stringify(data), initials || null, flagged ? 1 : 0, corrective || null, id).run();
+    return ok({ ok: true, id });
+  }
+
+  /* --- what is already on today's sheet, so the tablet can show the day --- */
+  if (p === "/entries") {
+    const sheetId = url.searchParams.get("sheet") || "";
+    if (!sheetId) return bad("sheet is required.");
+    const sh = await env.DB.prepare(`SELECT id, status, verified_by, verified_at FROM sheets WHERE id = ?1`).bind(sheetId).first();
+    if (!sh) return ok({ sheet: null, entries: [] });
+    const rows = await env.DB.prepare(
+      `SELECT id, data, initials, flagged, corrective, created_at FROM entries WHERE sheet_id = ?1 ORDER BY id`
+    ).bind(sheetId).all();
+    return ok({ sheet: sh, entries: (rows.results || []).map((r) => ({ ...r, data: JSON.parse(r.data || "{}") })) });
   }
 
   /* --- public status for one location, so a tablet can show what is done --- */

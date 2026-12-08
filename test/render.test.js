@@ -21,7 +21,7 @@ global.fetch=async()=>({ok:true,json:async()=>({})});
 
 const sandbox={};
 const run=new Function(code+`
-;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances};`);
+;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted};`);
 run.call(sandbox);
 const t=sandbox.__t;
 
@@ -96,6 +96,34 @@ check("a form switched off disappears from that location only", () => {
   A.off = [];
   t.rebuildInstances();
   if (t.INST.filter(i => i.code === code).length !== before) throw new Error("ticking it back on did not restore it");
+});
+
+
+// Autosave: a started row is savable, a blank one is not, and bookkeeping
+// fields never reach the record.
+check("autosave sends started rows only, without internal fields", () => {
+  const i = t.INST.find(x => t.FORMS[x.code].layout !== "cards" && t.FORMS[x.code].layout !== "checklist");
+  const f = t.FORMS[i.code];
+  t.S.open = i.id; t.S.sheets = {};
+  const sh = t.sheet(i.id);
+  sh.rows = [{}, {}];
+  if (t.savable(f, sh).length !== 0) throw new Error("blank rows should not be sent");
+  const col = (f.columns || []).find(c => c.key !== "date" && c.key !== "time" && c.key !== "ampm");
+  if (!col) throw new Error("no writable column on " + i.code);
+  sh.rows[0][col.key] = "something";
+  sh.rows[0]._auto = true; sh.rows[0]._id = 41; sh.rows[0]._state = "saved"; sh.rows[0]._sig = "x";
+  const recs = t.savable(f, sh);
+  if (recs.length !== 1) throw new Error("expected exactly the started row, got " + recs.length);
+  if (recs[0].src !== sh.rows[0]) throw new Error("record must point back at its row so an edit updates it");
+  const keys = Object.keys(recs[0].data);
+  if (keys.some(k => k.charAt(0) === "_")) throw new Error("internal fields leaked into the record: " + keys.join(","));
+  if (recs[0].data[col.key] !== "something") throw new Error("typed value missing from the record");
+  t.S.open = null; t.S.sheets = {};
+});
+
+check("there is no Submit button left on a sheet", () => {
+  if (code.indexOf('id="submitBtn"') >= 0) throw new Error("submitBtn still rendered");
+  if (/function submitSheet/.test(code)) throw new Error("submitSheet still defined");
 });
 
 console.log(fails ? "\n" + fails + " FAILED" : "\nall passed");
