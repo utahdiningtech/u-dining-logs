@@ -24,32 +24,58 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 <body>
 
 <style>
-.top{background:var(--teal-d);color:#fff;padding:0 16px;position:sticky;top:0;z-index:30}
-.top-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:14px;height:56px}
-.brand{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.top{background:var(--teal-d);color:#fff;padding:env(safe-area-inset-top) 16px 0;position:sticky;top:0;z-index:30;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.top-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;column-gap:22px;min-height:64px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;color:inherit;text-decoration:none;min-height:44px}
 .brand .m{display:flex;background:#be0000;padding:7px 10px;border-radius:7px}
 .brand .logo{display:block;height:24px;width:auto;fill:#fff}
 .brand small{display:block;font-weight:500;font-size:11px;opacity:.65;letter-spacing:.04em;text-transform:uppercase}
-.tabs{display:flex;gap:2px;margin-left:auto;background:rgba(255,255,255,.1);padding:3px;border-radius:9px}
-.tabs button{background:none;border:0;color:#cfe2e8;padding:7px 13px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
-.tabs button[aria-selected=true]{background:#fff;color:var(--teal-d)}
-.lang{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:7px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer}
-.clock{font-size:11px;opacity:.7;white-space:nowrap}
+.nav{display:flex;gap:4px;align-self:stretch}
+.nav a{display:flex;align-items:center;justify-content:center;padding:0 16px;color:#cfe2e8;font-size:14.5px;font-weight:700;text-decoration:none;white-space:nowrap;border-top:3px solid transparent;border-bottom:3px solid transparent}
+.nav a:hover{color:#fff;background:rgba(255,255,255,.07)}
+.nav a[aria-current=page]{color:#fff;background:rgba(255,255,255,.12);border-bottom-color:#fff}
+.tools{margin-left:auto;display:flex;align-items:center;gap:12px}
+.clock{text-align:right;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums}
+.clock b{display:block;font-size:17px;font-weight:800}
+.clock span{display:block;font-size:11.5px;opacity:.75;font-weight:600}
+.lang{display:flex;gap:2px;background:rgba(255,255,255,.12);padding:3px;border-radius:10px}
+.lang button{min-width:40px;min-height:38px;border:0;border-radius:7px;background:none;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer}
+.lang button[aria-pressed=true]{background:#fff;color:#123b47}
+.acct{position:relative}
+.acct summary{list-style:none;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-weight:800;cursor:pointer;text-transform:uppercase}
+.acct summary::-webkit-details-marker{display:none}
+.acct-menu{position:absolute;right:0;top:52px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--rad);box-shadow:0 8px 24px rgba(0,0,0,.22);padding:12px;min-width:220px;display:flex;flex-direction:column;gap:3px}
+.acct-menu b{font-size:14px}
+.acct-menu span{font-size:12px;color:var(--mut);word-break:break-all;margin-bottom:8px}
+.top a:focus-visible,.top button:focus-visible,.top summary:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+.acct-menu button:focus-visible{outline-color:var(--teal)}
 .demo-strip{background:var(--amb-l);color:var(--amb);border-bottom:1px solid var(--line);font-size:12px;padding:7px 16px;text-align:center;font-weight:600}
 .wrap{max-width:1240px;margin:0 auto;padding:18px 16px 70px}
-@media(max-width:700px){.tabs button{padding:7px 9px;font-size:12px}.brand small,.clock,.brand .m+span{display:none}}
+@media(min-width:961px){.top-in{display:grid;grid-template-columns:1fr auto 1fr}.brand{justify-self:start}.tools{justify-self:end}}
+@media(max-width:960px){.top-in{flex-wrap:wrap;column-gap:10px;min-height:0}.brand,.tools{min-height:60px}
+ .nav{order:3;width:100%}.nav a{flex:1;min-height:46px;padding:0 8px}}
+@media(max-width:520px){.top{padding-left:10px;padding-right:10px}.brand .bt{display:none}.tools{gap:7px}.clock b{font-size:15px}.clock span{font-size:10.5px}.lang button{min-width:34px}.acct summary{width:38px;height:38px}}
 </style>
 
 <header class="top">
   <div class="top-in">
-    <div class="brand"><span class="m"><svg class="logo" viewBox="28 33 1790 435" role="img" aria-label="U Dining"><path fill-rule="evenodd" d="M28 33H246V163H205V330H327V163H280V33H498V163H460V380L378 462H152L69 380V163H28ZM606 142H700C785 142 833 194 833 272S785 402 700 402H606ZM668 187V357H697C743 357 769 325 769 272S743 187 697 187ZM870 142H930V402H870ZM975 142H1036L1135 297V142H1190V402H1130L1030 246V402H975ZM1245 142H1302V402H1245ZM1350 142H1411L1505 297V142H1560V402H1500L1405 246V402H1350ZM1808 150C1780 141 1752 138 1722 138C1645 138 1595 193 1595 272S1645 405 1725 405C1762 405 1792 398 1818 385V250H1708V297H1760V354C1750 358 1738 360 1726 360C1685 360 1660 324 1660 272S1687 185 1728 185C1752 185 1775 189 1798 198Z"/><text x="418" y="466" font-size="46">®</text></svg></span><span>Logs<small>Chartwells · Food Safety</small></span></div>
-    <span class="clock" id="clock"></span>
-    <nav class="tabs" role="tablist" aria-label="Views">
-      <button role="tab" id="t-station" aria-selected="true">Station tablet</button>
-      <button role="tab" id="t-manager" aria-selected="false">Dashboard</button>
-      <button role="tab" id="t-admin" aria-selected="false">Managers</button>
+    <a class="brand" id="brand" href="#station" aria-label="U Dining Logs, station logs"><span class="m"><svg class="logo" viewBox="28 33 1790 435" role="img" aria-label="U Dining"><path fill-rule="evenodd" d="M28 33H246V163H205V330H327V163H280V33H498V163H460V380L378 462H152L69 380V163H28ZM606 142H700C785 142 833 194 833 272S785 402 700 402H606ZM668 187V357H697C743 357 769 325 769 272S743 187 697 187ZM870 142H930V402H870ZM975 142H1036L1135 297V142H1190V402H1130L1030 246V402H975ZM1245 142H1302V402H1245ZM1350 142H1411L1505 297V142H1560V402H1500L1405 246V402H1350ZM1808 150C1780 141 1752 138 1722 138C1645 138 1595 193 1595 272S1645 405 1725 405C1762 405 1792 398 1818 385V250H1708V297H1760V354C1750 358 1738 360 1726 360C1685 360 1660 324 1660 272S1687 185 1728 185C1752 185 1775 189 1798 198Z"/><text x="418" y="466" font-size="46">®</text></svg></span><span class="bt">Logs<small id="brandSub">Chartwells · Food Safety</small></span></a>
+    <nav class="nav" aria-label="Views">
+      <a id="t-station" href="#station" aria-current="page">Station</a>
+      <a id="t-manager" href="#manager">Dashboard</a>
+      <a id="t-admin" href="#admin">Managers</a>
     </nav>
-    <button class="lang" id="langBtn">Español</button>
+    <div class="tools">
+      <div class="clock" title="Utah time (Mountain)"><b id="clockTime"></b><span id="clockDate"></span></div>
+      <div class="lang" role="group" aria-label="Language / Idioma">
+        <button id="langEn" lang="en" aria-label="English" aria-pressed="true">EN</button>
+        <button id="langEs" lang="es" aria-label="Español" aria-pressed="false">ES</button>
+      </div>
+      <details class="acct" id="acct" hidden>
+        <summary id="acctBtn" aria-label="Account"></summary>
+        <div class="acct-menu"><b id="acctName"></b><span id="acctMail"></span><button class="btn" id="acctOut">Sign out</button></div>
+      </details>
+    </div>
   </div>
 </header>
 
@@ -476,7 +502,12 @@ function formRunsAt(l,c){const f=FORMS[c];
  if(f.scope==="asset")return (l.assets[f.asset_type]||[]).length>0;
  if(c==="QAF-34")return (l.assets.wash_station||[]).length>0;
  return true}
-function nowH(){const d=new Date();return d.getHours()+d.getMinutes()/60}
+// Every date and time follows the kitchens in Utah, whatever zone the device is set to.
+const TZ="America/Denver";
+const TZF=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+function utahNow(now){const p={};TZF.formatToParts(now||new Date()).forEach(function(x){p[x.type]=x.value});
+ return{y:+p.year,m:+p.month,d:+p.day,h:+p.hour,min:+p.minute}}
+function nowH(){const u=utahNow();return u.h+u.min/60}
 function parseT(s){const m=s.match(/(\d+):(\d+)\s*(am|pm)/);let h=+m[1]%12;if(m[3]==="pm")h+=12;return h+ +m[2]/60}
 const INST=[];
 LOCS.forEach(l=>{ORDER.forEach(c=>{
@@ -505,13 +536,12 @@ function rebuildInstances(){
  }
 
 /* ============ LIVE DATA FROM THE DATABASE ============ */
-function periodKeyFor(kind){const d=new Date();
- const y=d.getUTCFullYear(),m=String(d.getUTCMonth()+1).padStart(2,"0"),day=String(d.getUTCDate()).padStart(2,"0");
- if(kind==="month")return y+"-"+m;
- if(kind==="week"){const t=new Date(Date.UTC(y,d.getUTCMonth(),d.getUTCDate()));
+function periodKeyFor(kind,now){const u=utahNow(now),p=function(n){return String(n).padStart(2,"0")};
+ if(kind==="month")return u.y+"-"+p(u.m);
+ if(kind==="week"){const t=new Date(Date.UTC(u.y,u.m-1,u.d));
   t.setUTCDate(t.getUTCDate()-((t.getUTCDay()+6)%7));
-  return t.getUTCFullYear()+"-W"+String(t.getUTCMonth()+1).padStart(2,"0")+String(t.getUTCDate()).padStart(2,"0")}
- return y+"-"+m+"-"+day}
+  return t.getUTCFullYear()+"-W"+p(t.getUTCMonth()+1)+p(t.getUTCDate())}
+ return u.y+"-"+p(u.m)+"-"+p(u.d)}
 function liveKey(code,loc,station,asset){return code+"|"+loc+"|"+(station||"")+"|"+(asset||"")}
 function liveFor(i){const f=FORMS[i.code];
  const st=f.scope==="station"?i.target:"",as=f.scope==="asset"?i.target:"";
@@ -581,12 +611,13 @@ function POST(p,b){return API(p,{method:"POST",body:JSON.stringify(b||{})})}
 const S={view:"station",lang:"en",loc:"khv",sta:"Hot Line 1",open:null,online:true,sheets:{},signed:{},filter:"all",
  unlocked:false,staPicked:false,gateLoc:null,justSubmitted:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null,adm:null,tab:"station",unitOnly:false,
  live:{},rev:{id:null,sheet:null,entries:[]},revSheet:null,liveFor:null,liveBusy:false};
+try{if(localStorage.getItem("udl_lang")==="es")S.lang="es"}catch(e){}
 function L(o){return (o&&(o[S.lang]||o.en))||""}
 function loc(){return LOCS.find(l=>l.id===S.loc)}
 const views={station:"v-station",manager:"v-manager",admin:"v-admin"};
 const ADMIN="lakshminarasimha.ravipati@compass-usa.com";
 function go(v){S.view=v;Object.entries(views).forEach(([k,id])=>document.getElementById(id).classList.toggle("on",k===v));
- Object.keys(views).forEach(k=>document.getElementById("t-"+k).setAttribute("aria-selected",String(k===v)));
+ Object.keys(views).forEach(k=>{const a=document.getElementById("t-"+k);if(k===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
  if(location.hash.slice(1)!==v)location.hash=v;
  if(v==="manager")renderManager();if(v==="admin")renderAdmin()}
 async function renderAdmin(){
@@ -630,10 +661,40 @@ function showSetupLink(token,label){
  box.innerHTML='<div class="flash" style="word-break:break-all">'+label+'<br><b>'+url+'</b>'+
   '<br><button class="btn" id="copyLink" style="margin-top:8px">Copy link</button></div>';
  document.getElementById("copyLink").onclick=function(){if(navigator.clipboard)navigator.clipboard.writeText(url).catch(function(){})}}
-Object.keys(views).forEach(k=>document.getElementById("t-"+k).onclick=()=>go(k));
-window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(views[h]&&h!==S.view)go(h)});
-document.getElementById("langBtn").onclick=()=>{S.lang=S.lang==="en"?"es":"en";
- document.getElementById("langBtn").textContent=S.lang==="en"?"Español":"English";renderAll()};
+// Tapping the view you are already on takes you back to its list. Switching
+// views leaves an open sheet where it was.
+function navTo(k,e){if(e)e.preventDefault();
+ const again=S.view===k;
+ if(again&&k==="station")S.open=null;
+ if(again&&k==="manager"){S.review=null;S.exp=false}
+ go(k);
+ if(again&&k==="station")renderStation();
+ window.scrollTo(0,0)}
+Object.keys(views).forEach(k=>document.getElementById("t-"+k).onclick=e=>navTo(k,e));
+document.getElementById("brand").onclick=e=>navTo("station",e);
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1)||"station";if(views[h]&&h!==S.view)go(h)});
+const HEAD={en:{station:"Station",manager:"Dashboard",admin:"Managers",sub:"Chartwells · Food Safety",out:"Sign out"},
+ es:{station:"Estación",manager:"Panel",admin:"Gerentes",sub:"Chartwells · Inocuidad",out:"Cerrar sesión"}};
+function paintHeader(){const t=HEAD[S.lang],el=id=>document.getElementById(id);
+ Object.keys(views).forEach(k=>el("t-"+k).textContent=t[k]);
+ el("brandSub").textContent=t.sub;el("acctOut").textContent=t.out;
+ el("langEn").setAttribute("aria-pressed",String(S.lang==="en"));
+ el("langEs").setAttribute("aria-pressed",String(S.lang==="es"));
+ el("acct").hidden=!S.mgr;
+ if(S.mgr){const name=S.mgr.name||S.mgr.email;
+  el("acctBtn").textContent=name.charAt(0);el("acctName").textContent=name;el("acctMail").textContent=S.mgr.email}
+ if(document.documentElement)document.documentElement.lang=S.lang}
+function setLang(l){S.lang=l;try{localStorage.setItem("udl_lang",l)}catch(e){}
+ paintHeader();tick();renderAll()}
+document.getElementById("langEn").onclick=()=>setLang("en");
+document.getElementById("langEs").onclick=()=>setLang("es");
+async function signOut(){await POST("/logout");
+ S.mgr=null;S.review=null;S.scopedFor=null;S.live={};S.liveFor=null;S.rev={id:null,sheet:null,entries:[]};
+ document.getElementById("acct").open=false;
+ renderManager();if(S.view==="admin")renderAdmin()}
+document.getElementById("acctOut").onclick=signOut;
+document.addEventListener("click",e=>{const a=document.getElementById("acct");if(a.open&&!a.contains(e.target))a.open=false});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.getElementById("acct").open=false});
 const netBtn=document.getElementById("netBtn");
 function paintNet(){netBtn.classList.toggle("off",!S.online);
  document.getElementById("netTxt").textContent=!S.online
@@ -817,10 +878,9 @@ function renderSheet(id){
   '<button class="btn sv" id="submitBtn" style="margin-left:auto"'+((blocked||vErr)?' disabled':'')+'>Submit</button></div></div>';
  return h}
 
-function nowStamp(){const d=new Date();let h=d.getHours();const ap=h<12?"am":"pm";
- h=h%12;if(!h)h=12;
- return{date:(d.getMonth()+1)+"/"+String(d.getDate()).padStart(2,"0"),
-        time:h+":"+String(d.getMinutes()).padStart(2,"0"),ampm:ap}}
+function nowStamp(now){const u=utahNow(now),ap=u.h<12?"am":"pm",h=u.h%12||12;
+ return{date:u.m+"/"+String(u.d).padStart(2,"0"),
+        time:h+":"+String(u.min).padStart(2,"0"),ampm:ap}}
 // Stamps the row the assistant is typing into, and writes straight to those two
 // inputs rather than re-rendering, which would take the caret out of the cell
 // they are mid-way through. Only the generic "date" and "time" columns get a
@@ -971,11 +1031,11 @@ mgLoc.onchange=()=>{fillMgSta();renderManager()};mgSta.onchange=renderManager;fi
 function entryTime(ts){if(!ts)return"\u2014";
  const d=new Date(ts.replace(" ","T")+"Z");
  if(isNaN(d))return ts;
- return d.toLocaleString([],{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"})}
+ return d.toLocaleString([],{timeZone:TZ,month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"})}
 function signTime(ts){if(!ts)return"\u2014";
  const d=new Date(ts.replace(" ","T")+"Z");
  if(isNaN(d))return ts;
- return d.toLocaleString([],{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}
+ return d.toLocaleString([],{timeZone:TZ,month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}
 function entryDetail(code,data){const f=FORMS[code],out=[];
  Object.keys(data||{}).forEach(function(k){const v=data[k];
   if(v===""||v==null||(Array.isArray(v)&&!v.length))return;
@@ -1042,6 +1102,7 @@ function renderManager(){
  const kpiEl=document.getElementById("mgKpi"),filEl=document.getElementById("mgFilters"),
   wrapEl=document.querySelector("#v-manager .mgwrap"),signEl=document.getElementById("signBox"),
   barEl=document.querySelector("#v-manager .bar");
+ paintHeader();
  if(!S.mgr){
   [kpiEl,filEl,signEl,barEl].forEach(e=>e.style.display="none");
   wrapEl.style.border="0";wrapEl.style.background="transparent";
@@ -1074,7 +1135,7 @@ function renderManager(){
   wrapEl.innerHTML='<div class="gate"><h3>No locations assigned</h3>'+
    '<p>'+S.mgr.email+' is not mapped to a location yet. An admin sets that in the Managers tab.</p>'+
    '<button class="btn" id="noOut">Sign out</button></div>';
-  document.getElementById("noOut").onclick=()=>{S.mgr=null;S.scopedFor=null;renderManager()};
+  document.getElementById("noOut").onclick=signOut;
   return}
  if(S.scopedFor!==S.mgr.email){
   mgLoc.innerHTML=(allowed.length>1?'<option value="all">All my locations ('+allowed.length+')</option>':'')+
@@ -1153,7 +1214,7 @@ function renderManager(){
  const sb=document.getElementById("signBox");
  sb.style.cssText="background:none;border:0;padding:0;margin-top:20px;text-align:right";
  sb.innerHTML='<button class="btn" id="mgOut">Sign out</button>';
- document.getElementById("mgOut").onclick=async function(){await POST("/logout");S.mgr=null;S.review=null;S.scopedFor=null;S.live={};S.liveFor=null;S.rev={id:null,sheet:null,entries:[]};renderManager()}}
+ document.getElementById("mgOut").onclick=signOut}
 
 /* ============ SETUP (one-time password link) ============ */
 function renderSetup(token){
@@ -1182,13 +1243,17 @@ function renderSetup(token){
  document.getElementById("suB").onkeydown=function(e){if(e.key==="Enter")run()}}
 
 /* ============ BOOT ============ */
-function tick(){const d=new Date(),el=document.getElementById("clock");if(!el)return;
- const day=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()];
- const dd=String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0")+"/"+d.getFullYear();
- let h=d.getHours();const m=String(d.getMinutes()).padStart(2,"0"),ap=h<12?"AM":"PM";
- h=(h%12)||12;
- el.textContent=day+" "+dd+" · "+h+":"+m+" "+ap;
- tickBlankRows()}
+let lastMinute=null;
+function tick(){const d=new Date(),loc=S.lang==="es"?"es-US":"en-US";
+ document.getElementById("clockTime").textContent=d.toLocaleTimeString(loc,{timeZone:TZ,hour:"numeric",minute:"2-digit"});
+ document.getElementById("clockDate").textContent=d.toLocaleDateString(loc,{timeZone:TZ,weekday:"short",month:"short",day:"numeric"})+" · MT";
+ tickBlankRows();
+ // "Due in 20 min" and the day's rollover have to move on an idle screen too
+ const minute=Math.floor(d.getTime()/60000);
+ if(lastMinute!==null&&minute!==lastMinute){
+  if(S.view==="station"&&!S.open&&S.unlocked&&S.staPicked)renderStation();
+  if(S.view==="manager"&&S.mgr&&!S.review)renderManager()}
+ lastMinute=minute}
 // A tablet can sit open for hours. The rows nobody has filled follow the clock
 // so they never show a stale time; rows with real content in them are left
 // exactly as recorded, and so is whichever cell is being typed in right now.
@@ -1205,7 +1270,8 @@ function tickBlankRows(){
    if(el&&el!==act&&el.value!==r[k])el.value=r[k]});
   document.querySelectorAll('#sheetHost .ampm button[data-i="'+ix+'"][data-k="ampm"]').forEach(function(b){
    b.setAttribute("aria-pressed",String(b.dataset.v===r.ampm))})})}
-tick();setInterval(tick,30000);
+paintHeader();tick();setInterval(tick,1000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});
 function renderAll(){renderStation();if(S.view==="manager")renderManager()}
 
 async function boot(){
@@ -1229,6 +1295,7 @@ async function boot(){
  // already signed in?
  const me=await API("/me");
  if(me.ok){S.mgr={email:me.email,name:me.name,role:me.role,locations:me.locations||[]};S.scopedFor=null}
+ paintHeader();
 
  const token=new URLSearchParams(location.search).get("setup");
  renderStation();

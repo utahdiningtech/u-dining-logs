@@ -21,7 +21,7 @@ global.fetch=async()=>({ok:true,json:async()=>({})});
 
 const sandbox={};
 const run=new Function(code+`
-;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor};`);
+;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp};`);
 run.call(sandbox);
 const t=sandbox.__t;
 
@@ -66,6 +66,18 @@ check("review screen renders real entries",()=>{const h=t.renderReview();
 
 t.S.review=null;t.S.revSheet=null;
 check("station tablet renders",()=>{t.S.unlocked=true;t.S.staPicked=true;t.renderStation()});
+
+
+// 01:30 UTC on 1 Jan is still 6:30 pm on 31 Dec in Utah; July checks daylight time
+const src=fs.readFileSync('src/index.js','utf8');
+const periodKey=new Function(src.match(/const UTAH[\s\S]*?\n}\n/)[0]+"return periodKey")();
+const eq=(a,b)=>{if(a!==b)throw new Error("expected "+b+", got "+a)};
+check("sheet periods follow Utah time on page and server",()=>{
+ for(const[iso,day,week,month]of[["2027-01-01T01:30:00Z","2026-12-31","2026-W1228","2026-12"],
+   ["2026-07-02T05:59:00Z","2026-07-01","2026-W0629","2026-07"],["2026-07-02T06:00:00Z","2026-07-02","2026-W0629","2026-07"]])
+  for(const key of[t.periodKeyFor,periodKey]){const d=new Date(iso);
+   eq(key("day",d),day);eq(key("week",d),week);eq(key("month",d),month)}});
+check("row stamp is Utah time",()=>{const s=t.nowStamp(new Date("2027-01-01T01:30:00Z"));eq(s.date+" "+s.time+" "+s.ampm,"12/31 6:30 pm")});
 
 console.log(fails?"\n"+fails+" FAILED":"\nall passed");
 process.exit(fails?1:0);

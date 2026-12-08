@@ -84,14 +84,17 @@ function periodOpen(key, now) {
   return null;
 }
 
+// Sheets turn over at midnight in Utah. A Worker's clock is UTC, which would
+// start the next day's sheet at 5 or 6 pm.
+const UTAH = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" });
+
 function periodKey(kind, now) {
-  const d = now || new Date();
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(d.getUTCDate()).padStart(2, "0");
+  const p = {};
+  for (const x of UTAH.formatToParts(now || new Date())) p[x.type] = x.value;
+  const { year: y, month: m, day } = p;
   if (kind === "month") return `${y}-${m}`;
   if (kind === "week") {
-    const t = new Date(Date.UTC(y, d.getUTCMonth(), d.getUTCDate()));
+    const t = new Date(Date.UTC(+y, +m - 1, +day));
     t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); // back to Monday
     return `${t.getUTCFullYear()}-W${String(t.getUTCMonth() + 1).padStart(2, "0")}${String(t.getUTCDate()).padStart(2, "0")}`;
   }
