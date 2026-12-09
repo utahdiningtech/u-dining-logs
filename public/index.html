@@ -347,6 +347,8 @@ table.log tr:nth-child(even) td{background:rgba(0,0,0,.015)}
 .kpi b{display:block;font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
 .kpi span{display:block;font-size:13px;color:var(--mut);font-weight:700;margin-top:3px}
 .kpi .cr b{color:var(--crim)}.kpi .tl b{color:var(--teal)}.kpi .gr b{color:var(--grn)}
+.daypick{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:var(--mut)}
+.daypick input{font-weight:700;color:var(--ink)}
 .listhead{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;margin-bottom:6px;font-size:14px;font-weight:800}
 .mgwrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
 table.mg{width:100%;border-collapse:collapse}
@@ -366,7 +368,9 @@ tr.grp td{background:var(--line-s);font-weight:800;font-size:12px;letter-spacing
 
 <!-- ============ DASHBOARD ============ -->
 <section class="view" id="v-manager">
-  <div class="bar"><select class="sel" id="mgLoc" aria-label="Location"></select><select class="sel" id="mgSta" aria-label="Station"></select></div>
+  <div class="bar"><select class="sel" id="mgLoc" aria-label="Location"></select><select class="sel" id="mgSta" aria-label="Station"></select>
+   <label class="daypick">Date <input type="date" class="sel" id="mgDay" aria-label="Show reports for this date"></label>
+   <button class="btn quiet" id="mgToday" style="display:none">Back to today</button></div>
   <div class="kpi" id="mgKpi"></div>
   <div class="listhead" id="mgHead"></div>
   <div class="mgwrap"><table class="mg" id="mgTable"></table></div>
@@ -724,11 +728,30 @@ async function loadLiveForLocation(locId){
  const r=await API("/status?location="+encodeURIComponent(locId));
  if(!r.ok)return;
  (r.sheets||[]).forEach(function(x){S.live[liveKey(x.form_code,locId,x.station,x.asset)]=x})}
+// Every sheet the manager can see, today's and every earlier one. S.live holds
+// only the sheets for the period running now: keyed without the period, a
+// sheet from yesterday landed on today's key and a station that had recorded
+// this morning read "Not started".
 async function loadLiveForManager(){
  const r=await API("/sheets");
  if(!r.ok)return;
- S.live={};
- (r.sheets||[]).forEach(function(x){S.live[liveKey(x.form_code,x.location_id,x.station,x.asset)]=x})}
+ S.live={};S.all=r.sheets||[];
+ S.all.forEach(function(x){
+  const f=FORMS[x.form_code];
+  if(f&&x.period_key===periodKeyFor(f.sheet_period))
+   S.live[liveKey(x.form_code,x.location_id,x.station,x.asset)]=x})}
+// Which sheet of this kind covers a given day. A daily sheet is that day, a
+// weekly one the week it falls in, a monthly one its month.
+function periodKeyOn(kind,ymd){
+ const p=ymd.split("-"),y=+p[0],m=+p[1],d=+p[2];
+ if(kind==="month")return p[0]+"-"+p[1];
+ if(kind==="week"){const t=new Date(Date.UTC(y,m-1,d));
+  t.setUTCDate(t.getUTCDate()-((t.getUTCDay()+6)%7));
+  return t.getUTCFullYear()+"-W"+String(t.getUTCMonth()+1).padStart(2,"0")+String(t.getUTCDate()).padStart(2,"0")}
+ return ymd}
+function sheetsOn(ymd){
+ return (S.all||[]).filter(function(x){const f=FORMS[x.form_code];
+  return f&&x.period_key===periodKeyOn(f.sheet_period,ymd)&&(x.entries||0)>0})}
 
 /* ============ CADENCE → STATUS ============ */
 function dueState(i,live){
@@ -777,7 +800,7 @@ function POST(p,b){return API(p,{method:"POST",body:JSON.stringify(b||{})})}
 
 /* ============ STATE & NAV ============ */
 const S={view:"station",lang:"en",loc:"khv",sta:"Hot Line 1",open:null,online:true,sheets:{},signed:{},filter:"all",limit:25,
- unlocked:false,staPicked:false,gateLoc:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null,adm:null,unitOnly:false,
+ unlocked:false,staPicked:false,gateLoc:null,queue:[],syncing:0,flash:null,review:null,mgr:null,exp:false,scopedFor:null,adm:null,unitOnly:false,all:[],day:"",
  live:{},rev:{id:null,sheet:null,entries:[]},revSheet:null,liveFor:null,liveBusy:false};
 try{if(localStorage.getItem("udl_lang")==="es")S.lang="es"}catch(e){}
 function L(o){return (o&&(o[S.lang]||o.en))||""}
@@ -1044,8 +1067,11 @@ function paintHeader(){const t=HEAD[S.lang],el=id=>document.getElementById(id);
  el("langEn").setAttribute("aria-pressed",String(S.lang==="en"));
  el("langEs").setAttribute("aria-pressed",String(S.lang==="es"));
  el("acct").hidden=!S.mgr;
- if(S.mgr){const name=S.mgr.name||S.mgr.email;
-  el("acctBtn").textContent=name.charAt(0);el("acctName").textContent=name;el("acctMail").textContent=S.mgr.email}
+ // The header repaints on every render, so an account without a name must not
+ // be able to take the whole page down.
+ if(S.mgr){const name=S.mgr.name||S.mgr.email||"?";
+  el("acctBtn").textContent=name.charAt(0);el("acctName").textContent=name;
+  el("acctMail").textContent=S.mgr.email||""}
  if(document.documentElement)document.documentElement.lang=S.lang}
 function setLang(l){S.lang=l;try{localStorage.setItem("udl_lang",l)}catch(e){}
  paintHeader();paintNet();tick();renderAll()}
@@ -1676,7 +1702,16 @@ function renderPaper(i,rows){const f=FORMS[i.code],psh=S.rev.sheet||{};
   '<span>Generated from U Dining Logs</span></div></div>'}
 
 function renderReview(){
- const i=INST.find(x=>x.id===S.review),f=FORMS[i.code],rows=reviewRows(i),sh=S.rev.sheet||{};
+ // An old sheet may belong to a station or a location that has since been
+ // removed. The record still has to open and read back, so the row stands in
+ // for the instance when the catalogue no longer has one.
+ const sh0=S.rev.sheet||{};
+ const i=INST.find(x=>x.id===S.review)||(sh0.form_code?{id:S.review,code:sh0.form_code,
+   target:sh0.station||sh0.asset||"",
+   loc:LOCS.find(l=>l.id===sh0.location_id)||{id:sh0.location_id,name:sh0.location_id}}:null);
+ if(!i)return'<div class="gate"><h3>Record not available</h3><p>That sheet could not be opened.</p>'+
+   '<button class="btn pri" id="revBack">← Back to list</button></div>';
+ const f=FORMS[i.code],rows=reviewRows(i),sh=sh0;
  const sg=sh.status==="verified"?{by:sh.verified_by,at:signTime(sh.verified_at)}:null;
  const td='style="padding:9px 8px;font-weight:600"';
  return'<div class="sheet"><div class="sh-top"><div><div class="code">'+f.code+'</div><h3>'+L(f.title)+'</h3></div>'+
@@ -1735,18 +1770,24 @@ function renderManager(){
  if(S.review){
   extras.forEach(e=>e.style.display="none");
   wrapEl.style.border="0";wrapEl.style.background="transparent";
-  const inst0=INST.find(x=>x.id===S.review);
+  const sh0=S.rev.sheet||{};
+  // Same stand-in as the review screen: an old record must still print even
+  // when its station has since been removed from the catalogue.
+  const inst0=INST.find(x=>x.id===S.review)||(sh0.form_code?{id:S.review,code:sh0.form_code,
+    target:sh0.station||sh0.asset||"",
+    loc:LOCS.find(l=>l.id===sh0.location_id)||{id:sh0.location_id,name:sh0.location_id,unit:""}}:null);
   if(S.rev.id!==S.revSheet){
    wrapEl.innerHTML='<div class="gate"><p>Loading the recorded entries\u2026</p></div>';
    loadReview(S.revSheet).then(renderManager);return}
-  if(S.exp){
+  if(S.exp&&inst0){
    wrapEl.innerHTML='<div class="bar"><button class="btn pri" id="expBack">← Back to entries</button>'+
     '<span style="font-size:13px;color:var(--mut);font-weight:600">This is what the inspector gets — same layout as the paper form.</span></div>'+
     renderPaper(inst0,reviewRows(inst0));
    document.getElementById("expBack").onclick=()=>{S.exp=false;renderManager()};
    return}
   wrapEl.innerHTML=renderReview();
-  document.getElementById("revExport").onclick=()=>{S.exp=true;renderManager();window.scrollTo(0,0)};
+  const ex=document.getElementById("revExport");
+  if(ex)ex.onclick=()=>{S.exp=true;renderManager();window.scrollTo(0,0)};
   document.getElementById("revBack").onclick=()=>{S.review=null;S.exp=false;renderManager()};
   const rs=document.getElementById("revSign");
   if(rs)rs.onclick=async function(){rs.disabled=true;rs.textContent="Signing\u2026";
@@ -1776,6 +1817,17 @@ function renderManager(){
  const group=groups.find(g=>g[0]===S.filter);
  kpiEl.innerHTML=groups.map(([k,t,cls,test])=>'<button class="'+cls+'" data-f="'+k+'" aria-pressed="'+(S.filter===k)+'"><b>'+stats.filter(test).length+'</b><span>'+t+'</span></button>').join("");
  document.querySelectorAll("#mgKpi [data-f]").forEach(b=>b.onclick=()=>{S.filter=S.filter===b.dataset.f?"all":b.dataset.f;S.limit=25;renderManager()});
+ // A date other than today asks a different question: not what is outstanding
+ // now, but what was recorded that day. The catalogue of logs that could exist
+ // is irrelevant then — only the sheets that have entries on them.
+ const dayEl=document.getElementById("mgDay"),todayEl=document.getElementById("mgToday");
+ const todayKey=periodKeyFor("day");
+ if(dayEl&&!dayEl.value)dayEl.value=S.day||todayKey;
+ if(dayEl&&!dayEl.max)dayEl.max=todayKey;
+ if(dayEl)dayEl.onchange=function(){S.day=dayEl.value===todayKey?"":dayEl.value;S.filter="all";S.limit=25;renderManager()};
+ if(todayEl){todayEl.style.display=S.day?"":"none";
+  todayEl.onclick=function(){S.day="";if(dayEl)dayEl.value=todayKey;S.filter="all";S.limit=25;renderManager()}}
+ if(S.day)return renderDay(S.day,allowed,wrapEl,headEl,kpiEl,moreEl);
  let show=stats.filter(group?group[3]:x=>x.st.live&&(x.st.live.entries||0)>0&&x.st.live.status!=="verified");
  const behind=stats.filter(x=>["blocked","overdue","soon","flagged"].includes(x.st.s)).length;
  headEl.innerHTML='<span>'+(group?group[1]:"Recorded today")+' \u00b7 '+show.length+'</span>'+
@@ -1802,6 +1854,52 @@ function renderManager(){
   tr.onkeydown=e=>{if(e.key==="Enter")tr.onclick()}});
  moreEl.innerHTML=total>show.length?'<button class="btn quiet" id="mgNext">Show more ('+(total-show.length)+')</button>':'';
  if(total>show.length)document.getElementById("mgNext").onclick=()=>{S.limit+=25;renderManager()}}
+
+// What a given day actually holds: every sheet with entries on it, signed or
+// not, so an old report can be opened and read back exactly as it was.
+function renderDay(ymd,allowed,wrapEl,headEl,kpiEl,moreEl){
+ const rows=sheetsOn(ymd).filter(function(x){return allowed.includes(x.location_id)});
+ const locSel=document.getElementById("mgLoc").value,staSel=document.getElementById("mgSta").value;
+ const picked=rows.filter(function(x){
+  if(locSel&&locSel!=="all"&&x.location_id!==locSel)return false;
+  if(staSel&&staSel!=="all"&&x.station&&x.station!==staSel)return false;
+  return true});
+ const signed=picked.filter(function(x){return x.status==="verified"}).length;
+ const entries=picked.reduce(function(n,x){return n+(x.entries||0)},0);
+ const flagged=picked.reduce(function(n,x){return n+(x.flagged||0)},0);
+ kpiEl.innerHTML=
+  '<button class="" aria-pressed="false"><b>'+picked.length+'</b><span>Sheets</span></button>'+
+  '<button class="" aria-pressed="false"><b>'+entries+'</b><span>Entries</span></button>'+
+  '<button class="'+(flagged?"cr":"")+'" aria-pressed="false"><b>'+flagged+'</b><span>Out of range</span></button>'+
+  '<button class="gr" aria-pressed="false"><b>'+signed+'</b><span>Signed off</span></button>';
+ const d=new Date(ymd+"T12:00:00Z");
+ const nice=d.toLocaleDateString([], {weekday:"short",month:"short",day:"numeric",year:"numeric"});
+ headEl.innerHTML='<span>'+nice+' \u00b7 '+picked.length+(picked.length===1?" sheet":" sheets")+'</span>';
+ picked.sort(function(a,b){return (a.location_id||"").localeCompare(b.location_id||"")||
+  (a.form_code||"").localeCompare(b.form_code||"")||(a.station||"").localeCompare(b.station||"")});
+ let body="",lastLoc="";
+ picked.slice(0,S.limit).forEach(function(x){
+  const f=FORMS[x.form_code]||{title:{en:x.form_code},entry_cadence:{label:{en:""}}};
+  const loc=LOCS.find(function(l){return l.id===x.location_id});
+  const name=loc?loc.name:x.location_id;
+  if(name!==lastLoc){lastLoc=name;body+='<tr class="grp"><td colspan="2">'+name+'</td></tr>'}
+  const n=x.entries||0;
+  const pill=x.status==="verified"?'<span class="pill p-ok">Signed off</span>'
+   :(x.blocked?'<span class="pill p-ov">Corrective action missing</span>'
+   :(x.flagged?'<span class="pill p-soon">'+x.flagged+' out of range</span>'
+   :'<span class="pill p-un">Not signed</span>'));
+  body+='<tr data-day="'+x.id+'" data-code="'+x.form_code+'" data-loc="'+x.location_id+'" data-sta="'+(x.station||x.asset||"")+'" tabindex="0">'+
+   '<td class="l">'+L(f.title)+'<small>'+[x.station||x.asset,x.form_code,n+(n===1?" entry":" entries")].filter(Boolean).join(" \u00b7 ")+'</small></td>'+
+   '<td class="end">'+pill+' <i>\u203a</i></td></tr>'});
+ document.getElementById("mgTable").innerHTML='<tbody>'+(body||
+  '<tr><td colspan="2" style="color:var(--mut)">Nothing was recorded on this date.</td></tr>')+'</tbody>';
+ document.querySelectorAll("#mgTable [data-day]").forEach(function(tr){
+  tr.onclick=function(){
+   S.review=tr.dataset.loc+"|"+tr.dataset.code+"|"+tr.dataset.sta;
+   S.revSheet=tr.dataset.day;renderManager();window.scrollTo(0,0)};
+  tr.onkeydown=function(e){if(e.key==="Enter")tr.onclick()}});
+ moreEl.innerHTML=picked.length>S.limit?'<button class="btn quiet" id="mgNext">Show more ('+(picked.length-S.limit)+')</button>':'';
+ if(picked.length>S.limit)document.getElementById("mgNext").onclick=function(){S.limit+=25;renderManager()}}
 
 /* ============ SETUP (one-time password link) ============ */
 function renderSetup(token){

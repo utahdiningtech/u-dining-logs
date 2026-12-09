@@ -21,7 +21,7 @@ global.fetch=async()=>({ok:true,json:async()=>({})});
 
 const sandbox={};
 const run=new Function(code+`
-;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows};`);
+;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn};`);
 run.call(sandbox);
 const t=sandbox.__t;
 
@@ -148,5 +148,54 @@ check("station column autofills without making the row a record", () => {
   t.S.open = null; t.S.sheets = {};
 });
 
-console.log(fails ? "\n" + fails + " FAILED" : "\nall passed");
-process.exit(fails ? 1 : 0);
+
+// A sheet from an earlier day must not land on today's key, or a station that
+// recorded this morning reads "Not started".
+check("yesterday's sheet does not hide today's", async () => {
+  const i = t.INST.find(x => t.FORMS[x.code].scope === "station" && t.FORMS[x.code].sheet_period === "day");
+  const f = t.FORMS[i.code];
+  const today = t.periodKeyFor("day");
+  const now = new Date().toISOString().slice(0, 19).replace("T", " ");
+  const served = [
+    {id:"s_today", form_code:i.code, location_id:i.loc.id, station:i.target, asset:"",
+     period_key:today, status:"open", entries:4, flagged:0, blocked:0, last_entry:now},
+    {id:"s_yesterday", form_code:i.code, location_id:i.loc.id, station:i.target, asset:"",
+     period_key:"2026-11-02", status:"verified", entries:6, flagged:1, blocked:0, last_entry:"2026-11-02 20:00:00"},
+  ];
+  const realFetch = global.fetch;
+  global.fetch = async (u) => ({ok:true, json: async () => (String(u).indexOf("/sheets") >= 0 ? {sheets: served} : {})});
+  t.S.live = {}; t.S.all = [];
+  await t.loadLiveForManager();
+  const kept = t.S.live[t.liveKey(i.code, i.loc.id, i.target, "")];
+  if (!kept) throw new Error("today's sheet was dropped entirely");
+  if (kept.id !== "s_today") throw new Error("an older sheet overwrote today's: kept " + kept.id);
+  if (t.instStatus(i).txt === "Not started") throw new Error("today's entries are invisible on the dashboard");
+  if (t.S.all.length !== 2) throw new Error("both sheets must stay available for the date picker");
+  global.fetch = realFetch;
+});
+
+check("picking a date brings back that day's sheets", () => {
+  const dayForm = t.INST.find(x => t.FORMS[x.code].sheet_period === "day");
+  const monForm = t.INST.find(x => t.FORMS[x.code].sheet_period === "month");
+  t.S.all = [
+    {id:"d1", form_code:dayForm.code, location_id:dayForm.loc.id, station:dayForm.target, asset:"",
+     period_key:"2026-11-02", status:"verified", entries:3},
+    {id:"d2", form_code:dayForm.code, location_id:dayForm.loc.id, station:dayForm.target, asset:"",
+     period_key:"2026-11-03", status:"open", entries:1},
+    {id:"m1", form_code:monForm.code, location_id:monForm.loc.id, station:monForm.target, asset:"",
+     period_key:"2026-11", status:"open", entries:9},
+    {id:"empty", form_code:dayForm.code, location_id:dayForm.loc.id, station:dayForm.target, asset:"",
+     period_key:"2026-11-02", status:"open", entries:0},
+  ];
+  const got = t.sheetsOn("2026-11-02").map(x => x.id).sort();
+  if (got.join(",") !== "d1,m1") throw new Error("expected the day sheet and the month covering it, got " + got.join(","));
+  if (t.periodKeyOn("month", "2026-11-02") !== "2026-11") throw new Error("month mapping wrong");
+  if (t.periodKeyOn("day", "2026-11-02") !== "2026-11-02") throw new Error("day mapping wrong");
+  if (!/^2026-W/.test(t.periodKeyOn("week", "2026-11-02"))) throw new Error("week mapping wrong");
+  t.S.all = [];
+});
+
+setTimeout(() => {
+  console.log(fails ? "\n" + fails + " FAILED" : "\nall passed");
+  process.exit(fails ? 1 : 0);
+}, 50);
