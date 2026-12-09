@@ -21,7 +21,7 @@ global.fetch=async()=>({ok:true,json:async()=>({})});
 
 const sandbox={};
 const run=new Function(code+`
-;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn};`);
+;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt};`);
 run.call(sandbox);
 const t=sandbox.__t;
 
@@ -192,6 +192,34 @@ check("picking a date brings back that day's sheets", () => {
   if (t.periodKeyOn("month", "2026-11-02") !== "2026-11") throw new Error("month mapping wrong");
   if (t.periodKeyOn("day", "2026-11-02") !== "2026-11-02") throw new Error("day mapping wrong");
   if (!/^2026-W/.test(t.periodKeyOn("week", "2026-11-02"))) throw new Error("week mapping wrong");
+  t.S.all = [];
+});
+
+
+// Switching a form off at a location stops it being chased. It must never
+// hide entries already recorded against it — those are safety records.
+check("a switched-off form keeps its already-recorded entries visible", () => {
+  const i = t.INST.find(x => t.FORMS[x.code].scope === "station" && t.FORMS[x.code].sheet_period === "day");
+  const loc = i.loc, code = i.code, station = i.target;
+  const today = t.periodKeyFor("day");
+  t.S.all = [{id:"rec", form_code:code, location_id:loc.id, station:station, asset:"",
+              period_key:today, status:"open", entries:2, flagged:0, blocked:0,
+              last_entry:new Date().toISOString().slice(0,19).replace("T"," ")}];
+
+  if (!t.sheetsOn(today).some(x => x.id === "rec")) throw new Error("sheet missing before switch-off");
+
+  loc.off = [code];
+  t.rebuildInstances();
+  if (t.INST.some(x => x.code === code && x.loc.id === loc.id))
+    throw new Error("switching off should remove it from the catalogue");
+  if (t.formRunsAt(loc, code)) throw new Error("formRunsAt should report it off");
+
+  // the record itself must still be reachable
+  if (!t.sheetsOn(today).some(x => x.id === "rec"))
+    throw new Error("a switched-off form hid entries already recorded against it");
+
+  loc.off = [];
+  t.rebuildInstances();
   t.S.all = [];
 });
 

@@ -1809,31 +1809,55 @@ function renderManager(){
  if(mgLoc.value!=="all")rows=rows.filter(i=>i.loc.id===mgLoc.value);
  if(mgSta.value!=="all")rows=rows.filter(i=>i.target===mgSta.value||FORMS[i.code].scope!=="station");
  const stats=rows.map(i=>({i,st:instStatus(i)}));
+ const todayKey=periodKeyFor("day");
+ // Counts about what WAS recorded come from the sheets; counts about what
+ // SHOULD have been come from the catalogue. Mixing the two is how a form
+ // switched off at a location took its own entries off the dashboard.
+ const todaySheets=scopeSheets(sheetsOn(todayKey),allowed);
+ const toSign=todaySheets.filter(x=>x.status!=="verified").length;
+ const signed=todaySheets.filter(x=>x.status==="verified").length;
  // The four numbers are the filters. Press one again to see everything.
  const groups=[["attention","Needs attention","cr",x=>["blocked","overdue","soon","flagged"].includes(x.st.s)],
-  ["unsigned","To sign off","tl",x=>x.st.live&&x.st.live.status!=="verified"&&(x.st.live.entries||0)>0],
+  ["unsigned","To sign off","tl",null],
   ["none","Not started","",x=>x.st.s==="none"],
-  ["verified","Signed off","gr",x=>x.st.s==="verified"]];
+  ["verified","Signed off","gr",null]];
+ const counts={attention:stats.filter(groups[0][3]).length,unsigned:toSign,
+  none:stats.filter(groups[2][3]).length,verified:signed};
  const group=groups.find(g=>g[0]===S.filter);
- kpiEl.innerHTML=groups.map(([k,t,cls,test])=>'<button class="'+cls+'" data-f="'+k+'" aria-pressed="'+(S.filter===k)+'"><b>'+stats.filter(test).length+'</b><span>'+t+'</span></button>').join("");
+ kpiEl.innerHTML=groups.map(([k,t,cls])=>'<button class="'+cls+'" data-f="'+k+'" aria-pressed="'+(S.filter===k)+'"><b>'+counts[k]+'</b><span>'+t+'</span></button>').join("");
  document.querySelectorAll("#mgKpi [data-f]").forEach(b=>b.onclick=()=>{S.filter=S.filter===b.dataset.f?"all":b.dataset.f;S.limit=25;renderManager()});
  // A date other than today asks a different question: not what is outstanding
  // now, but what was recorded that day. The catalogue of logs that could exist
  // is irrelevant then — only the sheets that have entries on them.
  const dayEl=document.getElementById("mgDay"),todayEl=document.getElementById("mgToday");
- const todayKey=periodKeyFor("day");
  if(dayEl&&!dayEl.value)dayEl.value=S.day||todayKey;
  if(dayEl&&!dayEl.max)dayEl.max=todayKey;
  if(dayEl)dayEl.onchange=function(){S.day=dayEl.value===todayKey?"":dayEl.value;S.filter="all";S.limit=25;renderManager()};
  if(todayEl){todayEl.style.display=S.day?"":"none";
   todayEl.onclick=function(){S.day="";if(dayEl)dayEl.value=todayKey;S.filter="all";S.limit=25;renderManager()}}
  if(S.day)return renderDay(S.day,allowed,wrapEl,headEl,kpiEl,moreEl);
- let show=stats.filter(group?group[3]:x=>x.st.live&&(x.st.live.entries||0)>0&&x.st.live.status!=="verified");
  const behind=stats.filter(x=>["blocked","overdue","soon","flagged"].includes(x.st.s)).length;
- headEl.innerHTML='<span>'+(group?group[1]:"Recorded today")+' \u00b7 '+show.length+'</span>'+
-  (group?'<button class="btn quiet" id="mgAll">Back to recorded</button>'
-       :(behind?'<button class="btn quiet" id="mgBehind">'+behind+' behind right now</button>':''));
- if(!group&&document.getElementById("mgBehind"))document.getElementById("mgBehind").onclick=()=>{S.filter="attention";S.limit=25;renderManager()};
+ // The default list comes from the sheets themselves, not from the catalogue
+ // of logs that ought to exist. A form switched off at a location, or a
+ // station since renamed, must stop being chased — it must never hide
+ // entries already recorded against it.
+ if(!group||group[0]==="unsigned"||group[0]==="verified"){
+  const wantSigned=group&&group[0]==="verified";
+  const picked=todaySheets.filter(x=>(x.status==="verified")===!!wantSigned);
+  headEl.innerHTML='<span>'+(wantSigned?"Signed off today":"Recorded today")+' \u00b7 '+picked.length+'</span>'+
+   (wantSigned?'<button class="btn quiet" id="mgAll2">Back to recorded</button>'
+    :(behind?'<button class="btn quiet" id="mgBehind">'+behind+' behind right now</button>':''));
+  const bb=document.getElementById("mgBehind");
+  if(bb)bb.onclick=()=>{S.filter="attention";S.limit=25;renderManager()};
+  const ba=document.getElementById("mgAll2");
+  if(ba)ba.onclick=()=>{S.filter="all";S.limit=25;renderManager()};
+  sheetRows(picked,wantSigned?"Nothing has been signed off today."
+   :"Nothing recorded yet today. Entries appear here as stations make them.");
+  moreEl.innerHTML=picked.length>S.limit?'<button class="btn quiet" id="mgNext">Show more ('+(picked.length-S.limit)+')</button>':'';
+  if(picked.length>S.limit)document.getElementById("mgNext").onclick=()=>{S.limit+=25;renderManager()};
+  return}
+ let show=stats.filter(group[3]);
+ headEl.innerHTML='<span>'+group[1]+' \u00b7 '+show.length+'</span><button class="btn quiet" id="mgAll">Back to recorded</button>';
  if(group&&document.getElementById("mgAll"))document.getElementById("mgAll").onclick=()=>{S.filter="all";renderManager()};
  const rank={blocked:0,overdue:1,soon:2,flagged:3,ok:4,event:5,verified:6,none:7};
  show.sort((a,b)=>rank[a.st.s]-rank[b.st.s]||a.i.loc.name.localeCompare(b.i.loc.name));
@@ -1855,31 +1879,20 @@ function renderManager(){
  moreEl.innerHTML=total>show.length?'<button class="btn quiet" id="mgNext">Show more ('+(total-show.length)+')</button>':'';
  if(total>show.length)document.getElementById("mgNext").onclick=()=>{S.limit+=25;renderManager()}}
 
-// What a given day actually holds: every sheet with entries on it, signed or
-// not, so an old report can be opened and read back exactly as it was.
-function renderDay(ymd,allowed,wrapEl,headEl,kpiEl,moreEl){
- const rows=sheetsOn(ymd).filter(function(x){return allowed.includes(x.location_id)});
+function scopeSheets(list,allowed){
  const locSel=document.getElementById("mgLoc").value,staSel=document.getElementById("mgSta").value;
- const picked=rows.filter(function(x){
+ return list.filter(function(x){
+  if(!allowed.includes(x.location_id))return false;
   if(locSel&&locSel!=="all"&&x.location_id!==locSel)return false;
   if(staSel&&staSel!=="all"&&x.station&&x.station!==staSel)return false;
-  return true});
- const signed=picked.filter(function(x){return x.status==="verified"}).length;
- const entries=picked.reduce(function(n,x){return n+(x.entries||0)},0);
- const flagged=picked.reduce(function(n,x){return n+(x.flagged||0)},0);
- kpiEl.innerHTML=
-  '<button class="" aria-pressed="false"><b>'+picked.length+'</b><span>Sheets</span></button>'+
-  '<button class="" aria-pressed="false"><b>'+entries+'</b><span>Entries</span></button>'+
-  '<button class="'+(flagged?"cr":"")+'" aria-pressed="false"><b>'+flagged+'</b><span>Out of range</span></button>'+
-  '<button class="gr" aria-pressed="false"><b>'+signed+'</b><span>Signed off</span></button>';
- const d=new Date(ymd+"T12:00:00Z");
- const nice=d.toLocaleDateString([], {weekday:"short",month:"short",day:"numeric",year:"numeric"});
- headEl.innerHTML='<span>'+nice+' \u00b7 '+picked.length+(picked.length===1?" sheet":" sheets")+'</span>';
+  return true})}
+// Draws a list of real sheets. Used for today and for any earlier date.
+function sheetRows(picked,emptyMsg){
  picked.sort(function(a,b){return (a.location_id||"").localeCompare(b.location_id||"")||
   (a.form_code||"").localeCompare(b.form_code||"")||(a.station||"").localeCompare(b.station||"")});
  let body="",lastLoc="";
  picked.slice(0,S.limit).forEach(function(x){
-  const f=FORMS[x.form_code]||{title:{en:x.form_code},entry_cadence:{label:{en:""}}};
+  const f=FORMS[x.form_code]||{title:{en:x.form_code}};
   const loc=LOCS.find(function(l){return l.id===x.location_id});
   const name=loc?loc.name:x.location_id;
   if(name!==lastLoc){lastLoc=name;body+='<tr class="grp"><td colspan="2">'+name+'</td></tr>'}
@@ -1892,12 +1905,29 @@ function renderDay(ymd,allowed,wrapEl,headEl,kpiEl,moreEl){
    '<td class="l">'+L(f.title)+'<small>'+[x.station||x.asset,x.form_code,n+(n===1?" entry":" entries")].filter(Boolean).join(" \u00b7 ")+'</small></td>'+
    '<td class="end">'+pill+' <i>\u203a</i></td></tr>'});
  document.getElementById("mgTable").innerHTML='<tbody>'+(body||
-  '<tr><td colspan="2" style="color:var(--mut)">Nothing was recorded on this date.</td></tr>')+'</tbody>';
+  '<tr><td colspan="2" style="color:var(--mut)">'+emptyMsg+'</td></tr>')+'</tbody>';
  document.querySelectorAll("#mgTable [data-day]").forEach(function(tr){
   tr.onclick=function(){
    S.review=tr.dataset.loc+"|"+tr.dataset.code+"|"+tr.dataset.sta;
    S.revSheet=tr.dataset.day;renderManager();window.scrollTo(0,0)};
-  tr.onkeydown=function(e){if(e.key==="Enter")tr.onclick()}});
+  tr.onkeydown=function(e){if(e.key==="Enter")tr.onclick()}})}
+
+// What a given day actually holds: every sheet with entries on it, signed or
+// not, so an old report can be opened and read back exactly as it was.
+function renderDay(ymd,allowed,wrapEl,headEl,kpiEl,moreEl){
+ const picked=scopeSheets(sheetsOn(ymd),allowed);
+ const signed=picked.filter(function(x){return x.status==="verified"}).length;
+ const entries=picked.reduce(function(n,x){return n+(x.entries||0)},0);
+ const flagged=picked.reduce(function(n,x){return n+(x.flagged||0)},0);
+ kpiEl.innerHTML=
+  '<button class="" aria-pressed="false"><b>'+picked.length+'</b><span>Sheets</span></button>'+
+  '<button class="" aria-pressed="false"><b>'+entries+'</b><span>Entries</span></button>'+
+  '<button class="'+(flagged?"cr":"")+'" aria-pressed="false"><b>'+flagged+'</b><span>Out of range</span></button>'+
+  '<button class="gr" aria-pressed="false"><b>'+signed+'</b><span>Signed off</span></button>';
+ const d=new Date(ymd+"T12:00:00Z");
+ const nice=d.toLocaleDateString([], {weekday:"short",month:"short",day:"numeric",year:"numeric"});
+ headEl.innerHTML='<span>'+nice+' \u00b7 '+picked.length+(picked.length===1?" sheet":" sheets")+'</span>';
+ sheetRows(picked,"Nothing was recorded on this date.");
  moreEl.innerHTML=picked.length>S.limit?'<button class="btn quiet" id="mgNext">Show more ('+(picked.length-S.limit)+')</button>':'';
  if(picked.length>S.limit)document.getElementById("mgNext").onclick=function(){S.limit+=25;renderManager()}}
 
