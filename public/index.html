@@ -314,6 +314,8 @@ table.log tr:nth-child(even) td{background:rgba(0,0,0,.015)}
 .savetag{display:block;font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap;min-height:14px}
 .savetag.ok{color:var(--grn)}.savetag.go{color:var(--mut)}
 .savetag.wait{color:var(--amb)}.savetag.bad{color:var(--crim)}
+.savetag.shut{color:var(--mut)}
+.cell.shut{background:transparent;border-color:transparent;color:var(--ink);cursor:default}
 .pf-foot .btn{min-height:48px;font-size:14.5px;padding:0 18px}
 .pf-foot .btn.sv{min-width:170px;font-size:16px;margin-left:auto}
 
@@ -1207,13 +1209,15 @@ async function loadSheetEntries(inst,f,sh){
  const got=r.entries||[];
  if(f.layout==="checklist"){const last=got[got.length-1];
   if(last){sh.ck=last.data.checked||{};sh.broken=last.data.broken||{};sh._id=last.id;sh._state="saved";
-   sh._sig=sig({checked:sh.ck,broken:sh.broken});sh._at=savedAt(last.created_at)}}
+   sh._sig=sig({checked:sh.ck,broken:sh.broken});sh._at=savedAt(last.created_at);sh._ts=last.created_at}}
  else if(f.layout==="cards"){
   const items=got.map(function(e){const it=Object.assign({handling:[],corrective:[]},e.data);
-   it._id=e.id;it._state="saved";it._sig=sig(clean(it));it._at=savedAt(e.created_at);return it});
+   it._id=e.id;it._state="saved";it._sig=sig(clean(it));it._at=savedAt(e.created_at);
+   it._ts=e.created_at;return it});
   sh.items=items.concat([{handling:[],corrective:[]}])}
  else{const rows=got.map(function(e){const r2=Object.assign({},e.data);
-   r2._id=e.id;r2._state="saved";r2._sig=sig(clean(r2));r2._at=savedAt(e.created_at);return r2});
+   r2._id=e.id;r2._state="saved";r2._sig=sig(clean(r2));r2._at=savedAt(e.created_at);
+   r2._ts=e.created_at;return r2});
   const blanks=[];for(let n=0;n<Math.max(2,6-rows.length);n++)blanks.push({});
   sh.rows=rows.concat(blanks)}}
 // Everything the sheet would send, each piece tied to the object it came from
@@ -1224,6 +1228,15 @@ function savable(f,sh){
   return any?[{src:sh,data:{checked:sh.ck,broken:sh.broken}}]:[]}
  if(f.layout==="cards")return (sh.items||[]).filter(it=>has(it.name)).map(it=>({src:it,data:clean(Object.assign({},sh.head,it))}));
  return (sh.rows||[]).filter(r=>rowStarted(f,r)).map(r=>({src:r,data:clean(r)}))}
+// A line can be corrected while it is still the thing in front of you. After
+// that the record stands: a mistake is fixed by recording a new line, not by
+// rewriting what was already observed.
+const EDIT_WINDOW_MIN=20;
+function rowLocked(r){
+ if(!r||!r._id)return false;            // not saved yet, still being written
+ const t=Date.parse(String(r._ts||"").replace(" ","T")+"Z");
+ if(isNaN(t))return false;
+ return (Date.now()-t)/60000>=EDIT_WINDOW_MIN}
 function savedAt(ts){if(!ts)return"";
  const d=new Date(String(ts).replace(" ","T")+"Z");
  if(isNaN(d))return"";
@@ -1240,7 +1253,7 @@ async function runSave(){
  if(instStatus(inst).s==="verified")return;
  const recs=savable(f,sh).filter(function(rec){
   const now=sig(rec.data);
-  return rec.src._state!=="saving"&&rec.src._sig!==now});
+  return rec.src._state!=="saving"&&rec.src._sig!==now&&!rowLocked(rec.src)});
  if(!recs.length)return;
  recs.forEach(function(rec){rec.src._state="saving"});
  paintSaves();
@@ -1255,6 +1268,7 @@ async function runSave(){
    period:f.sheet_period,data:row,initials:init,flagged:flag,corrective:fix||null,
    device:"station:"+inst.loc.id+"/"+(inst.target||"-")});
   if(r.ok){if(r.id)rec.src._id=r.id;
+   if(r.created_at)rec.src._ts=r.created_at;
    rec.src._state="saved";rec.src._sig=sig(row);rec.src._at=nowStamp().time+" "+nowStamp().ampm}
   else{rec.src._state=r.error==="network"?"waiting":"error";rec.src._why=r.error}}
  keepDrafts();paintSaves();
@@ -1268,6 +1282,7 @@ function paintSaves(){
   const el=document.querySelector('#sheetHost [data-save="'+idx+'"]');if(!el)return;
   const st=r._state||"";
   el.className="savetag "+(st==="saved"?"ok":st==="saving"?"go":st==="waiting"?"wait":st==="error"?"bad":"");
+  if(rowLocked(r)){el.className="savetag shut";el.textContent="Saved "+(r._at||"")+" \u00b7 closed";return}
   el.textContent=st==="saved"?("Saved "+(r._at||"")):st==="saving"?"Saving\u2026":
    st==="waiting"?"Waiting for signal":st==="error"?(r._why||"Not saved"):""});
  const foot=document.getElementById("footMsg");
@@ -1428,15 +1443,16 @@ function timeCell(k,v,ak,av,at,label){
   '<span class="ampm" role="group" aria-label="am pm">'+["am","pm"].map(x=>'<button '+at+' data-k="'+ak+'" data-v="'+x+'" aria-pressed="'+(av===x)+'">'+x+'</button>').join("")+'</span></span>'}
 function fieldCell(col,r,idx,kk){
  const k=kk||col.key,v=r[k]==null?"":r[k],label=col.label?L(col.label):L(PT("Corrective action","Acción correctiva"));
+ const shut=rowLocked(r),dis=shut?" disabled":"";
  if(col.type==="choice")return'<div class="chips">'+col.options.map(o=>{
-  return'<button class="chip'+(o.tone?" "+o.tone:"")+'" data-i="'+idx+'" data-k="'+k+'" data-v="'+o.v+'" aria-pressed="'+(v===o.v)+'">'+L(o)+'</button>'}).join("")+'</div>';
+  return'<button class="chip'+(o.tone?" "+o.tone:"")+'" data-i="'+idx+'" data-k="'+k+'" data-v="'+o.v+'" aria-pressed="'+(v===o.v)+'"'+dis+'>'+L(o)+'</button>'}).join("")+'</div>';
  if(col.type==="time_ampm"){const ak=ampmKey(k);
-  return timeCell(k,v,ak,r[ak]||nowStamp().ampm,'data-i="'+idx+'"',label)}
+  return timeCell(k,v,ak,r[ak]||nowStamp().ampm,'data-i="'+idx+'"'+dis,label)}
  const reading=col.type==="temp_f"||col.type==="number";
  const num=reading||col.type==="date"||col.type==="initials";
  const bad=badVal(col,v),ruled=col.max!=null||col.min!=null||col.equals!=null||col.band||col.danger_between;
  const suf=col.type==="temp_f"?'<span class="u">°F</span>':col.suffix?'<span class="u">'+col.suffix+'</span>':"";
- return'<span class="w w-'+col.type+'"><input class="cell'+(num?" num":"")+(bad?" bad":has(v)&&ruled?" good":"")+'" data-i="'+idx+'" data-k="'+k+'"'+(reading?' data-reading="1"':'')+
+ return'<span class="w w-'+col.type+'"><input class="cell'+(num?" num":"")+(bad?" bad":has(v)&&ruled?" good":"")+(shut?" shut":"")+'" data-i="'+idx+'" data-k="'+k+'"'+(reading?' data-reading="1"':'')+dis+
   ' value="'+q(v)+'" placeholder="'+(col.type==="date"?"MM/DD":col.type==="initials"?"––":"")+'" inputmode="'+(reading||col.type==="date"?"decimal":"text")+'" autocomplete="off" aria-label="'+q(label)+'">'+suf+'</span>'}
 
 // The instruction band printed above the columns on QAF-05.
@@ -1978,6 +1994,14 @@ function tickBlankRows(){
  const f=FORMS[i.code],sh=S.sheets[S.open];if(!sh||!sh.rows)return;
  prefillRows(f,sh,i);
  const act=document.activeElement;
+ // A line closes for edits while the tablet is sitting open. Redraw once it
+ // does, so the fields stop accepting typing that the server would refuse —
+ // but never while someone is in the middle of that row.
+ const stale=(sh.rows||[]).some(function(r,ix){
+  if(!rowLocked(r))return false;
+  const el=document.querySelector('#sheetHost input[data-i="'+ix+'"]');
+  return el&&!el.disabled&&(!act||act.dataset.i!==String(ix))});
+ if(stale){renderStation();return}
  sh.rows.forEach(function(r,ix){
   if(!r._auto)return;
   ["date","time"].forEach(function(k){

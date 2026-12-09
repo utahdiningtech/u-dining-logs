@@ -21,7 +21,7 @@ global.fetch=async()=>({ok:true,json:async()=>({})});
 
 const sandbox={};
 const run=new Function(code+`
-;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt};`);
+;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN};`);
 run.call(sandbox);
 const t=sandbox.__t;
 
@@ -221,6 +221,32 @@ check("a switched-off form keeps its already-recorded entries visible", () => {
   loc.off = [];
   t.rebuildInstances();
   t.S.all = [];
+});
+
+
+// A recorded line stays editable only briefly. After that the record stands.
+check("a line closes for edits after the window", () => {
+  const i = t.INST.find(x => t.FORMS[x.code].scope === "station");
+  const f = t.FORMS[i.code];
+  const ago = m => new Date(Date.now() - m*60000).toISOString().slice(0,19).replace("T"," ");
+
+  const fresh = {_id: 1, _ts: ago(2),  _state: "saved"};
+  const old   = {_id: 2, _ts: ago(45), _state: "saved"};
+  const unsent= {         _ts: ago(99), _state: "saving"};
+
+  if (t.rowLocked(fresh)) throw new Error("a line from 2 minutes ago must still be editable");
+  if (!t.rowLocked(old))  throw new Error("a line from 45 minutes ago must be closed");
+  if (t.rowLocked(unsent)) throw new Error("a line that never reached the server must not be locked out");
+  if (t.EDIT_WINDOW_MIN !== 20) throw new Error("window changed unexpectedly: " + t.EDIT_WINDOW_MIN);
+
+  // and a closed line is never sent again
+  t.S.open = i.id; t.S.sheets = {};
+  const sh = t.sheet(i.id);
+  const col = (f.columns || []).find(c => !["date","time","ampm","station_unit","corrective"].includes(c.key));
+  sh.rows = [Object.assign({}, old, {[col.key]: "edited after the fact"})];
+  const recs = t.savable(f, sh).filter(r => !t.rowLocked(r.src));
+  if (recs.length !== 0) throw new Error("a closed line was queued for saving");
+  t.S.open = null; t.S.sheets = {};
 });
 
 setTimeout(() => {

@@ -98,6 +98,10 @@ function periodOpen(key, now) {
 
 // Sheets turn over at midnight in Utah. A Worker's clock is UTC, which would
 // start the next day's sheet at 5 or 6 pm.
+// How long a recorded line stays editable. Long enough to fix a typo you
+// notice, short enough that the record is not rewritten later.
+const EDIT_WINDOW_MIN = 20;
+
 const UTAH = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" });
 
 function periodKey(kind, now) {
@@ -211,10 +215,18 @@ async function api(req, env, url) {
     const { id, data, initials, flagged, corrective } = body;
     if (!id || !data) return bad("id and data are required.");
     const row = await env.DB.prepare(
-      `SELECT e.id, s.status FROM entries e JOIN sheets s ON s.id = e.sheet_id WHERE e.id = ?1`
+      `SELECT e.id, e.created_at, s.status FROM entries e JOIN sheets s ON s.id = e.sheet_id WHERE e.id = ?1`
     ).bind(id).first();
     if (!row) return bad("No such entry.", 404);
     if (row.status === "verified") return bad("That sheet is signed and locked.", 409);
+    // A reading can be corrected while it is still the thing in front of you,
+    // not hours or days later. On a monthly sheet every line stayed editable
+    // for the whole month, which makes the record something that can be
+    // rewritten after the fact rather than what was observed at the time.
+    const age = (Date.now() - Date.parse(String(row.created_at).replace(" ", "T") + "Z")) / 60000;
+    if (!(age < EDIT_WINDOW_MIN)) {
+      return bad(`This entry was recorded ${age < 120 ? Math.round(age) + " minutes" : "over " + Math.round(age / 60) + " hours"} ago and can no longer be changed. Record a new line instead.`, 409);
+    }
     await env.DB.prepare(
       `UPDATE entries SET data = ?1, initials = ?2, flagged = ?3, corrective = ?4 WHERE id = ?5`
     ).bind(JSON.stringify(data), initials || null, flagged ? 1 : 0, corrective || null, id).run();
