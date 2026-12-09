@@ -21,7 +21,7 @@ global.fetch=async()=>({ok:true,json:async()=>({})});
 
 const sandbox={};
 const run=new Function(code+`
-;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN,signableWhen,sheetRows,scopeSheets,needsInitials,badVal,impossible,rowFlagged,rhythmOf,groupedCards,RHYTHMS};`);
+;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN,signableWhen,sheetRows,scopeSheets,needsInitials,badVal,impossible,rowFlagged,rhythmOf,groupedCards,RHYTHMS,fieldCell};`);
 run.call(sandbox);
 const t=sandbox.__t;
 
@@ -374,6 +374,23 @@ check("station logs group by how often they are done", () => {
   const html = t.groupedCards([sani], "none");
   if (/month/i.test(html)) throw new Error("the tablet must not show a sheet period: " + html.slice(0, 200));
   if (html.indexOf("Every couple of hours") < 0) throw new Error("expected the two-hourly heading");
+});
+
+// A freezer pull date and a case expiry are not today. Typed MM/DD drops the
+// year, so both have to open the tablet's calendar.
+check("dates that are not today open a calendar", () => {
+  [["QAF-22", "pull"], ["QAF-02", "exp"]].forEach(pair => {
+    const f = t.FORMS[pair[0]];
+    const col = f.columns.find(c => c.key === pair[1]);
+    if (!col) throw new Error(pair[0] + " lost its " + pair[1] + " column");
+    if (col.type !== "datepick") throw new Error(pair[0] + "." + pair[1] + " is " + col.type);
+    const html = t.fieldCell(col, {}, 0);
+    if (html.indexOf('type="date"') < 0) throw new Error("no calendar input: " + html);
+    if (html.indexOf("MM/DD") >= 0) throw new Error("still a typed MM/DD box: " + html);
+  });
+  // the stamped "Date" column stays a plain box, because it is filled in already
+  const d = t.FORMS["QAF-03"].columns.find(c => c.key === "date");
+  if (d && d.type !== "date") throw new Error("today's date column should not have changed");
 });
 
 setTimeout(() => {

@@ -270,7 +270,7 @@ table.log tr:nth-child(even) td{background:rgba(0,0,0,.015)}
 .pf .cell.good{background:var(--grn-l);border-color:var(--grn);color:var(--grn)}
 .pf .w{display:flex;align-items:center;gap:2px}
 .pf .w-text .cell{min-width:96px}
-.pf .w-temp_f .cell{min-width:48px}.pf .w-number .cell{min-width:58px}.pf .w-date .cell{min-width:66px}.pf .w-initials .cell{min-width:44px;text-transform:uppercase}
+.pf .w-temp_f .cell{min-width:48px}.pf .w-number .cell{min-width:58px}.pf .w-date .cell{min-width:66px}.pf .w-datepick .cell{min-width:138px;text-align:left}.pf .w-initials .cell{min-width:44px;text-transform:uppercase}
 .pf .w-time .cell{min-width:52px;padding:6px 2px}
 .pf .u{font-size:10px;color:var(--mut);font-weight:700}
 .ampm{display:flex;flex-direction:column;flex:none;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--card)}
@@ -521,7 +521,7 @@ const FORMS={
  columns:[{key:"date",type:"date",label:T("Date","Fecha")},{key:"time",type:"time_ampm",label:T("Time","Hora")},
   {key:"vendor",type:"text",label:T("Vendor","Vendedor")},{key:"product",type:"text",label:T("Product name","Nombre del producto")},
   {key:"temp",type:"temp_f",label:T("Temp","Temp"),max:41,on_fail:"require_action"},
-  {key:"exp",type:"date",label:T("Exp. date","Vencimiento")},
+  {key:"exp",type:"datepick",label:T("Exp. date","Vencimiento")},
   {key:"action",type:"choice",label:T("Action","Acción"),options:[{v:"accepted",...T("Accepted","Aceptado"),tone:"ok"},{v:"rejected",...T("Rejected","Rechazado"),tone:"warn"}]},
   {key:"initials",type:"initials",label:T("Initials","Iniciales")}]},
 
@@ -532,7 +532,7 @@ const FORMS={
  columns:[{key:"date",type:"date",label:T("Date","Fecha")},{key:"time",type:"time_ampm",label:T("Time","Hora")},
   {key:"vendor",type:"text",label:T("Vendor","Vendedor")},{key:"product",type:"text",label:T("Product","Producto")},
   {key:"temp",type:"temp_f",label:T("Temp","Temp"),max:41,on_fail:"require_action"},
-  {key:"exp",type:"date",label:T("Exp. date","Vencimiento")},
+  {key:"exp",type:"datepick",label:T("Exp. date","Vencimiento")},
   {key:"label_match",type:"choice",label:T("Label match?","¿Coincide la etiqueta?"),options:[{v:"yes",...T("Yes","Sí"),tone:"ok"},{v:"no",...T("No","No"),tone:"warn"}],fail_when:"no",on_fail:"require_action"},
   {key:"action",type:"choice",label:T("Action","Acción"),options:[{v:"accepted",...T("Accepted","Aceptado"),tone:"ok"},{v:"rejected",...T("Rejected","Rechazado"),tone:"warn"}]},
   {key:"initials",type:"initials",label:T("Initials","Iniciales")}]},
@@ -590,7 +590,7 @@ const FORMS={
 "QAF-22":{code:"QAF-22",src:"compass",title:T("Food Production Log","Registro de Producción de Alimentos"),
  scope:"station",sheet_period:"day",entry_cadence:{type:"daily",label:T("Once a day, when they produce","Una vez al día, al producir")},layout:"rows",signoff:"manager",
  columns:[{key:"item",type:"text",label:T("Menu item","Artículo de la carta")},{key:"recipe",type:"text",label:T("Recipe #","# de receta")},
-  {key:"pull",type:"date",label:T("Freezer pull date","Fecha de retiro del congelador")},
+  {key:"pull",type:"datepick",label:T("Freezer pull date","Fecha de retiro del congelador")},
   {key:"prepped",type:"number",label:T("Amount prepped","Cantidad preparada")},
   {key:"portion",type:"text",label:T("Portion size","Tamaño de la porción")},
   {key:"leftover",type:"number",label:T("Amount leftover","Cantidad sobrante")},
@@ -1188,8 +1188,11 @@ function renderGate(){
  const g=document.getElementById("gate"),body=document.getElementById("stationBody");
  if(S.unlocked&&S.staPicked){g.innerHTML="";body.style.display="";const l=loc();
   document.getElementById("lockBar").innerHTML='<b>'+l.name+'</b> · '+
-   (S.unitOnly?(S.lang==="en"?"Unit logs":"Registros de la unidad"):S.sta)+'<button id="lockBtn">Switch</button>';
-  document.getElementById("lockBtn").onclick=()=>{S.unlocked=false;S.staPicked=false;S.unitOnly=false;S.gateLoc=null;S.open=null;renderStation()};
+   (S.unitOnly?(S.lang==="en"?"Unit logs":"Registros de la unidad"):S.sta)+
+   '<button id="lockBtn">'+(S.lang==="es"?"Cambiar estaci\u00f3n":"Change station")+'</button>';
+  // Back to picking a station in the same kitchen, which is the move that
+  // actually happens. That screen carries the button for a different unit.
+  document.getElementById("lockBtn").onclick=()=>{S.staPicked=false;S.unitOnly=false;S.open=null;renderStation()};
   return false}
  body.style.display="none";
  if(!S.gateLoc){
@@ -1476,7 +1479,9 @@ function renderSheet(id){
   return '<div class="pf"><div class="gate"><p>'+(S.lang==="es"?"Abriendo la hoja de hoy\u2026":"Opening today\u2019s sheet\u2026")+'</p></div></div>'}
  prefillRows(f,sh,i);
  const es=S.lang==="es",locked=st.s==="verified";
- let h='<div class="pf"><div class="pf-bar"><button class="pf-back" id="backBtn">← '+(es?"Todos los registros":"All logs")+'</button>'+
+ // Name where the button goes. "All logs" tells a first-timer nothing.
+ const home=S.unitOnly?(es?"registros de la unidad":"unit logs"):S.sta;
+ let h='<div class="pf"><div class="pf-bar"><button class="pf-back" id="backBtn">← '+(es?"Volver a ":"Back to ")+home+'</button>'+
   '<span class="pf-where"><b>'+i.loc.name+'</b>'+(i.target?" · "+i.target:"")+' · '+L(f.entry_cadence.label)+'</span><span class="pill '+st.pill+'">'+st.txt+'</span></div>';
  h+=paperHead(f,i,sh,st.live);
  h+='<div class="pf-title"><h3>'+L(f.title)+'</h3></div>';
@@ -1534,6 +1539,11 @@ function fieldCell(col,r,idx,kk){
   return'<button class="chip'+(o.tone?" "+o.tone:"")+'" data-i="'+idx+'" data-k="'+k+'" data-v="'+o.v+'" aria-pressed="'+(v===o.v)+'"'+dis+'>'+L(o)+'</button>'}).join("")+'</div>';
  if(col.type==="time_ampm"){const ak=ampmKey(k);
   return timeCell(k,v,ak,r[ak]||nowStamp().ampm,'data-i="'+idx+'"'+dis,label)}
+ // A date that is not today. Typed MM/DD loses the year and lets 12/32
+ // through, so these two open the tablet's own calendar instead.
+ if(col.type==="datepick")
+  return'<span class="w w-datepick"><input type="date" class="cell'+(shut?" shut":"")+'" data-i="'+idx+'" data-k="'+k+'"'+dis+
+   ' value="'+q(v)+'" autocomplete="off" aria-label="'+q(label)+'"></span>';
  const reading=col.type==="temp_f"||col.type==="number";
  const num=reading||col.type==="date"||col.type==="initials";
  const bad=badVal(col,v),ruled=col.max!=null||col.min!=null||col.equals!=null||col.band||col.danger_between;
