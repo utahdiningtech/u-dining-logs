@@ -262,6 +262,7 @@ async function api(req, env, url) {
               COUNT(e.id) AS entries,
               SUM(CASE WHEN e.flagged = 1 THEN 1 ELSE 0 END) AS flagged,
               SUM(CASE WHEN e.flagged = 1 AND (e.corrective IS NULL OR e.corrective = '') THEN 1 ELSE 0 END) AS blocked,
+              SUM(CASE WHEN e.initials IS NULL OR e.initials = '' THEN 1 ELSE 0 END) AS noinit,
               MAX(e.created_at) AS last_entry
          FROM sheets s LEFT JOIN entries e ON e.sheet_id = s.id
         WHERE s.location_id = ?1
@@ -283,6 +284,7 @@ async function api(req, env, url) {
               COUNT(e.id) AS entries,
               SUM(e.flagged) AS flagged,
               SUM(CASE WHEN e.flagged = 1 AND (e.corrective IS NULL OR e.corrective = '') THEN 1 ELSE 0 END) AS blocked,
+              SUM(CASE WHEN e.initials IS NULL OR e.initials = '' THEN 1 ELSE 0 END) AS noinit,
               MAX(e.created_at) AS last_entry
          FROM sheets s LEFT JOIN entries e ON e.sheet_id = s.id
                        LEFT JOIN locations l ON l.id = s.location_id

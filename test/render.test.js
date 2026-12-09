@@ -21,7 +21,7 @@ global.fetch=async()=>({ok:true,json:async()=>({})});
 
 const sandbox={};
 const run=new Function(code+`
-;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN,signableWhen,sheetRows,scopeSheets};`);
+;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN,signableWhen,sheetRows,scopeSheets,needsInitials,badVal,impossible,rowFlagged};`);
 run.call(sandbox);
 const t=sandbox.__t;
 
@@ -292,6 +292,60 @@ check("records survive their station or location being removed", () => {
   if (html.indexOf('data-day="' + gone.id + '"') < 0) throw new Error("the record must still be openable");
   if (html.indexOf("Grill") < 0) throw new Error("the station it was recorded at must still show");
   if (html.indexOf("5 entries") < 0) throw new Error("its entry count must still show");
+});
+
+
+// A reading with nobody's initials against it still saves — a temperature
+// with no initials beats no temperature — but it must be visible.
+check("a row saved without initials is flagged, not blocked", () => {
+  const i = t.INST.find(x => (t.FORMS[x.code].columns || []).some(c => c.type === "initials")
+                          && t.FORMS[x.code].layout !== "cards" && t.FORMS[x.code].layout !== "checklist");
+  const f = t.FORMS[i.code];
+  const initCol = (f.columns || []).find(c => c.type === "initials");
+  const dataCol = (f.columns || []).find(c => !["date","time","ampm","station_unit","corrective"].includes(c.key) && c.type !== "initials");
+
+  t.S.open = i.id; t.S.sheets = {};
+  const sh = t.sheet(i.id);
+  sh.rows = [{}];
+  if (t.needsInitials(f, sh.rows[0])) throw new Error("a blank row is not missing initials");
+
+  sh.rows[0][dataCol.key] = "168";
+  if (!t.needsInitials(f, sh.rows[0])) throw new Error("a started row with no initials must be flagged");
+  if (t.savable(f, sh).length !== 1) throw new Error("it must still save — flagging is not blocking");
+
+  sh.rows[0][initCol.key] = "LR";
+  if (t.needsInitials(f, sh.rows[0])) throw new Error("initials present, should not be flagged");
+  t.S.open = null; t.S.sheets = {};
+});
+
+
+// "Hot held at or above 140F" is satisfied by 9,709,809F. A typo must never
+// read as a good temperature.
+check("an impossible reading is wrong, not good", () => {
+  const hot = {type:"temp_f", key:"t", min:140};
+  if (!t.impossible(hot, "9709809")) throw new Error("9,709,809F should be impossible");
+  if (!t.badVal(hot, "9709809"))     throw new Error("it must not pass the >=140 rule");
+  if (t.badVal(hot, "168"))          throw new Error("168F is a normal hot-holding temperature");
+  if (t.impossible(hot, "168"))      throw new Error("168F is plausible");
+  if (t.badVal(hot, "90") !== true)  throw new Error("90F should still fail the rule");
+  if (t.impossible(hot, "90"))       throw new Error("90F is plausible, just wrong");
+  if (t.impossible(hot, ""))         throw new Error("blank is not impossible");
+
+  const cold = {type:"temp_f", key:"c", max:40};
+  if (!t.impossible(cold, "-999"))   throw new Error("-999F should be impossible");
+  if (t.impossible(cold, "-10"))     throw new Error("-10F is a real freezer reading");
+
+  const ppm = {type:"number", key:"ppm", suffix:"ppm", band:[200,400]};
+  if (!t.impossible(ppm, "99999"))   throw new Error("99,999 ppm should be impossible");
+  if (t.impossible(ppm, "400"))      throw new Error("400 ppm is the target");
+
+  // and it reaches the row, so the manager sees it flagged
+  const i = t.INST.find(x => t.FORMS[x.code].layout === "slots");
+  if (i) {
+    const f = t.FORMS[i.code];
+    const row = {}; row.s0 = "9709809";
+    if (!t.rowFlagged(f, row)) throw new Error("an impossible slot reading must flag the row");
+  }
 });
 
 setTimeout(() => {
