@@ -604,7 +604,7 @@ const FORMS={
   {key:"initials",type:"initials",label:T("Initials","Iniciales")}]},
 
 "QAF-34":{code:"QAF-34",src:"compass",title:T("Daily Fruit & Vegetable Wash pH Log","Registro de pH de Lavado de Frutas y Verduras"),
- scope:"location",copies_key:"QAF-34",sheet_period:"month",entry_cadence:{type:"event",label:T("Whenever produce is washed","Cada vez que se lavan frutas y verduras")},layout:"rows",signoff:"manager",
+ scope:"location",copies_key:"QAF-34",sheet_period:"day",entry_cadence:{type:"event",label:T("Whenever produce is washed","Cada vez que se lavan frutas y verduras")},layout:"rows",signoff:"manager",
  asset_label:T("Station ID","ID de la estación"),asset_type:"wash_station",
  columns:[{key:"date",type:"date",label:T("Date","Fecha")},{key:"time",type:"time_ampm",label:T("Time","Hora")},
   {key:"ph",type:"number",label:T("pH","pH"),max:3.5,on_fail:"require_action",step:.1},
