@@ -91,6 +91,10 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 .net.off{background:var(--amb-l);color:var(--amb);border-color:var(--amb)}.net.off .dot{background:var(--amb)}
 h2.sec{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin:22px 0 10px;font-weight:700;display:flex;align-items:center;gap:8px}
 h2.sec span{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px;opacity:.8}
+.rhythm{display:flex;align-items:center;gap:10px;margin:22px 0 11px;font-size:13px;font-weight:800;
+ letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+.rhythm:first-child{margin-top:4px}
+#staGrid,#locGrid{display:block}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(286px,1fr));gap:14px}
 .lcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 16px 14px;text-align:left;
  cursor:pointer;width:100%;min-height:124px;display:flex;flex-direction:column;gap:5px;border-left:7px solid var(--line);
@@ -1119,6 +1123,32 @@ function card(i){const f=FORMS[i.code],st=instStatus(i);
    '<span class="code">'+f.code+'</span></div></button>'}
 // Late first, then due soon, then the rest. A station should never have to
 // read every card to find the one it is behind on.
+const RHYTHMS=[
+ ["often", T("Every couple of hours","Cada par de horas"),
+  f=>{const c=f.entry_cadence||{};return c.type==="interval"&&(c.hours||99)<=3}],
+ ["spread", T("Through the day","A lo largo del día"),
+  f=>{const c=f.entry_cadence||{};return c.type==="fixed_times"||c.type==="perday"||(c.type==="interval"&&(c.hours||99)>3)}],
+ ["daily", T("Once a day","Una vez al día"),
+  f=>(f.entry_cadence||{}).type==="daily"],
+ ["weekly", T("Once a week","Una vez por semana"),
+  f=>(f.entry_cadence||{}).type==="weekly"],
+ ["event", T("When it happens","Cuando ocurre"),
+  f=>(f.entry_cadence||{}).type==="event"]];
+function rhythmOf(i){const f=FORMS[i.code];
+ const g=RHYTHMS.find(function(r){return r[2](f)});
+ return g?g[0]:"event"}
+function groupedCards(list,empty){
+ if(!list.length)return'<p style="color:var(--mut);font-size:13px">'+empty+'</p>';
+ let out="";
+ RHYTHMS.forEach(function(r){
+  const inGroup=list.filter(function(i){return rhythmOf(i)===r[0]});
+  if(!inGroup.length)return;
+  const late=inGroup.filter(function(i){const s=instStatus(i).s;
+   return s==="overdue"||s==="blocked"||s==="soon"||s==="flagged"}).length;
+  out+='<h3 class="rhythm">'+L(r[1])+(late?'<span class="pill p-ov">'+late+' due</span>':'')+'</h3>'+
+   '<div class="grid">'+inGroup.sort(byUrgency).map(card).join("")+'</div>'});
+ return out}
+
 const URGENCY={blocked:0,overdue:1,soon:2,flagged:3,none:4,ok:5,event:6,verified:7};
 // Roughly how many lines a log takes in a day. Used to rank logs that share a
 // status, so the ones a station touches all shift sit above the ones it may
@@ -1182,8 +1212,8 @@ function renderStation(){
   const showSta=!S.unitOnly;
   const sg=document.getElementById("staGrid"),lg=document.getElementById("locGrid");
   sg.style.display=showSta?"":"none";lg.style.display=showSta?"none":"";
-  sg.innerHTML=sta.slice().sort(byUrgency).map(card).join("")||'<p style="color:var(--mut);font-size:13px">No logs bound to this station.</p>';
-  lg.innerHTML=others.slice().sort(byUrgency).map(card).join("")||'<p style="color:var(--mut);font-size:13px">No shared logs at this unit.</p>';
+  sg.innerHTML=groupedCards(sta.slice(),S.lang==="es"?"No hay registros para esta estación.":"No logs bound to this station.");
+  lg.innerHTML=groupedCards(others.slice(),S.lang==="es"?"No hay registros compartidos en esta unidad.":"No shared logs at this unit.");
   document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{S.open=b.dataset.open;renderStation();window.scrollTo(0,0)})}}
 
 /* ============ SHEET ENGINE ============ */

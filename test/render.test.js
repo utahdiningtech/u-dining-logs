@@ -21,7 +21,7 @@ global.fetch=async()=>({ok:true,json:async()=>({})});
 
 const sandbox={};
 const run=new Function(code+`
-;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN,signableWhen,sheetRows,scopeSheets,needsInitials,badVal,impossible,rowFlagged};`);
+;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN,signableWhen,sheetRows,scopeSheets,needsInitials,badVal,impossible,rowFlagged,rhythmOf,groupedCards,RHYTHMS};`);
 run.call(sandbox);
 const t=sandbox.__t;
 
@@ -346,6 +346,34 @@ check("an impossible reading is wrong, not good", () => {
     const row = {}; row.s0 = "9709809";
     if (!t.rowFlagged(f, row)) throw new Error("an impossible slot reading must flag the row");
   }
+});
+
+
+// Grouped by rhythm, never by sheet period: Sanitization is a monthly sheet
+// but a two-hourly job, and a "Monthly" heading would tell a cook otherwise.
+check("station logs group by how often they are done", () => {
+  const want = {
+    "QAF-03": "often",      // every 2 hours
+    "QAF-10": "often",      // every 2 hours, on a monthly sheet
+    "LOC-COOLER": "spread", // 8 fixed checks a day
+    "QAF-04": "spread",     // 3x a day
+    "LOC-EQUIP": "daily",
+    "QAF-11": "weekly",
+    "QAF-39": "event",
+  };
+  Object.keys(want).forEach(code => {
+    const i = t.INST.find(x => x.code === code);
+    if (!i) return;
+    const got = t.rhythmOf(i);
+    if (got !== want[code]) throw new Error(code + " grouped as " + got + ", expected " + want[code]);
+  });
+
+  // the monthly sanitization sheet must not be labelled monthly anywhere
+  const sani = t.INST.find(x => x.code === "QAF-10");
+  if (t.FORMS["QAF-10"].sheet_period !== "month") throw new Error("test assumed QAF-10 is a monthly sheet");
+  const html = t.groupedCards([sani], "none");
+  if (/month/i.test(html)) throw new Error("the tablet must not show a sheet period: " + html.slice(0, 200));
+  if (html.indexOf("Every couple of hours") < 0) throw new Error("expected the two-hourly heading");
 });
 
 setTimeout(() => {
