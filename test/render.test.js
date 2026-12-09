@@ -21,7 +21,7 @@ global.fetch=async()=>({ok:true,json:async()=>({})});
 
 const sandbox={};
 const run=new Function(code+`
-;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN,signableWhen};`);
+;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN,signableWhen,sheetRows,scopeSheets};`);
 run.call(sandbox);
 const t=sandbox.__t;
 
@@ -268,6 +268,30 @@ check("a sheet cannot be signed while its period is still running", () => {
   const nowWeek = t.signableWhen(thisWeek);
   if (!nowWeek || nowWeek.kind !== "week") throw new Error("this week's sheet should not be signable");
   if (t.signableWhen("2026-W1005")) throw new Error("a finished week must be signable");
+});
+
+
+// Removing a station or a location must not remove its records. The list is
+// drawn from the sheets, so a sheet whose place no longer exists still shows,
+// still names itself, and still opens.
+check("records survive their station or location being removed", () => {
+  const gone = {
+    id: "QAF-03|closed_cafe|Grill||2026-11-02", form_code: "QAF-03",
+    location_id: "closed_cafe", location_name: "Closed Cafe", location_active: -1,
+    station: "Grill", asset: "", period_key: "2026-11-02",
+    status: "verified", entries: 5, flagged: 1, blocked: 0,
+  };
+  if (t.LOCS.some(l => l.id === "closed_cafe")) throw new Error("test assumed this location is gone");
+
+  t.S.limit = 25;
+  t.sheetRows([gone], "nothing");
+  const html = document.getElementById("mgTable").innerHTML;
+
+  if (html.indexOf("Closed Cafe") < 0) throw new Error("a removed location must still name itself: " + html.slice(0, 200));
+  if (html.indexOf("removed") < 0) throw new Error("a removed location should be marked as such");
+  if (html.indexOf('data-day="' + gone.id + '"') < 0) throw new Error("the record must still be openable");
+  if (html.indexOf("Grill") < 0) throw new Error("the station it was recorded at must still show");
+  if (html.indexOf("5 entries") < 0) throw new Error("its entry count must still show");
 });
 
 setTimeout(() => {

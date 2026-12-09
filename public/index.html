@@ -1933,8 +1933,10 @@ function sheetRows(picked,emptyMsg){
  picked.slice(0,S.limit).forEach(function(x){
   const f=FORMS[x.form_code]||{title:{en:x.form_code}};
   const loc=LOCS.find(function(l){return l.id===x.location_id});
-  const name=loc?loc.name:x.location_id;
-  if(name!==lastLoc){lastLoc=name;body+='<tr class="grp"><td colspan="2">'+name+'</td></tr>'}
+  const name=loc?loc.name:(x.location_name||x.location_id);
+  const gone=!loc&&x.location_active!=null&&x.location_active!==1;
+  if(name!==lastLoc){lastLoc=name;
+   body+='<tr class="grp"><td colspan="2">'+name+(gone?' <span class="pill p-un">removed</span>':'')+'</td></tr>'}
   const n=x.entries||0;
   const pill=x.status==="verified"?'<span class="pill p-ok">Signed off</span>'
    :(x.blocked?'<span class="pill p-ov">Corrective action missing</span>'

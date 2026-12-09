@@ -63,6 +63,14 @@ async function currentUser(req, env) {
           WHERE ul.user_id = ?1 AND l.active = 1`
       ).bind(row.id).all();
   row.locations = (locs.results || []).map((r) => r.location_id);
+  // Removing a location takes it off the tablets. It must not take its
+  // records with it: a signed sheet is evidence, and an inspector asking
+  // about last month does not care that the cafe has since closed. So
+  // reading history is scoped more widely than recording to it.
+  const past = row.role === "admin"
+    ? await env.DB.prepare(`SELECT id AS location_id FROM locations`).all()
+    : await env.DB.prepare(`SELECT location_id FROM user_locations WHERE user_id = ?1`).bind(row.id).all();
+  row.readable = (past.results || []).map((r) => r.location_id);
   return row;
 }
 
@@ -265,18 +273,19 @@ async function api(req, env, url) {
   /* --- everything below needs a signed-in user --- */
   const user = await currentUser(req, env);
   if (!user) return bad("Not signed in.", 401);
-  const scope = user.locations.length ? user.locations : ["__none__"];
+  const scope = user.readable.length ? user.readable : ["__none__"];
   const marks = scope.map((_, i) => `?${i + 1}`).join(",");
 
   if (p === "/sheets") {
     const rows = await env.DB.prepare(
       `SELECT s.id, s.form_code, s.location_id, s.station, s.asset, s.period_key, s.status,
-              s.verified_by, s.verified_at,
+              s.verified_by, s.verified_at, l.name AS location_name, l.active AS location_active,
               COUNT(e.id) AS entries,
               SUM(e.flagged) AS flagged,
               SUM(CASE WHEN e.flagged = 1 AND (e.corrective IS NULL OR e.corrective = '') THEN 1 ELSE 0 END) AS blocked,
               MAX(e.created_at) AS last_entry
          FROM sheets s LEFT JOIN entries e ON e.sheet_id = s.id
+                       LEFT JOIN locations l ON l.id = s.location_id
         WHERE s.location_id IN (${marks})
         GROUP BY s.id
         ORDER BY last_entry DESC NULLS LAST
@@ -288,7 +297,7 @@ async function api(req, env, url) {
   if (p.startsWith("/sheet/")) {
     const id = decodeURIComponent(p.slice("/sheet/".length));
     const sheet = await env.DB.prepare(`SELECT * FROM sheets WHERE id = ?1`).bind(id).first();
-    if (!sheet || !user.locations.includes(sheet.location_id)) return bad("Not found.", 404);
+    if (!sheet || !user.readable.includes(sheet.location_id)) return bad("Not found.", 404);
     const rows = await env.DB.prepare(
       `SELECT id, data, initials, flagged, corrective, device, created_at FROM entries WHERE sheet_id = ?1 ORDER BY created_at`
     ).bind(id).all();
@@ -297,7 +306,7 @@ async function api(req, env, url) {
 
   if (p === "/verify" && method === "POST") {
     const sheet = await env.DB.prepare(`SELECT * FROM sheets WHERE id = ?1`).bind(body.sheet || "").first();
-    if (!sheet || !user.locations.includes(sheet.location_id)) return bad("Not found.", 404);
+    if (!sheet || !user.readable.includes(sheet.location_id)) return bad("Not found.", 404);
     if (sheet.status === "verified") return bad("Already verified.", 409);
     const stillOpen = periodOpen(sheet.period_key);
     if (stillOpen) {
@@ -434,7 +443,9 @@ async function api(req, env, url) {
             if (!others.n) return bad("Keep at least one location.");
           }
           await env.DB.prepare(`UPDATE locations SET active = ?1 WHERE id = ?2`).bind(body.delete ? -1 : body.active ? 1 : 0, id).run();
-          if (body.delete) await env.DB.prepare(`DELETE FROM user_locations WHERE location_id = ?1`).bind(id).run();
+          // The mapping stays. It is what lets a manager still read that
+          // location's past sheets, and it restores their access unchanged
+          // if the location is ever brought back.
           return ok({ ok: true });
         }
         // One checkbox in the Settings grid.
