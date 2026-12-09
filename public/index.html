@@ -91,35 +91,40 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 .net.off{background:var(--amb-l);color:var(--amb);border-color:var(--amb)}.net.off .dot{background:var(--amb)}
 h2.sec{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin:22px 0 10px;font-weight:700;display:flex;align-items:center;gap:8px}
 h2.sec span{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px;opacity:.8}
-/* One column of full-width rows, not a grid of cards. A station has seven
-   logs, so a four-across grid left most of the screen empty and made the eye
-   travel sideways to find anything. A row is also a bigger target for someone
-   wearing gloves. */
-#stationHome{max-width:860px;margin:0 auto}
-.rhythm{display:flex;align-items:baseline;gap:10px;margin:26px 2px 9px;font-size:12px;font-weight:800;
- letter-spacing:.09em;text-transform:uppercase;color:var(--mut)}
-.rhythm:first-child{margin-top:6px}
-.rhythm:after{content:"";flex:1;height:1px;background:var(--line)}
+/* A tablet bolted near a hot line, read in five seconds with gloves on. The
+   only question it answers is: what needs doing, and is anything late.
+
+   So colour means lateness and nothing else. A log on schedule is quiet — no
+   pill, no badge — because a status shown on all seven cards tells you
+   nothing. Cards cap their own width instead of stretching, which is what
+   left three empty columns beside a group holding one log. */
+#stationHome{max-width:1040px;margin:0 auto}
+.rhythm{display:flex;align-items:baseline;gap:9px;margin:26px 2px 10px;font-size:13.5px;font-weight:700;color:var(--mut)}
+.rhythm:first-child{margin-top:4px}
+.rhythm b{color:var(--crim);font-weight:700}
+.rhythm:after{content:"";flex:1;height:1px;background:var(--line);opacity:.65}
 #staGrid,#locGrid{display:block}
-.grid{display:flex;flex-direction:column;gap:7px}
-.lcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 18px 0 0;text-align:left;
- cursor:pointer;width:100%;min-height:72px;display:flex;align-items:center;gap:16px;overflow:hidden;
+.grid{display:flex;flex-wrap:wrap;gap:11px}
+.lcard{flex:1 1 262px;max-width:338px;background:var(--card);border:1px solid var(--line);
+ border-radius:12px;padding:15px 16px 13px;text-align:left;cursor:pointer;
+ display:flex;flex-direction:column;gap:3px;position:relative;overflow:hidden;
  transition:border-color .12s ease,box-shadow .12s ease}
-.lcard:before{content:"";align-self:stretch;width:5px;flex:0 0 5px;background:var(--line)}
-.lcard:hover{border-color:var(--teal);box-shadow:0 1px 8px rgba(16,42,56,.07)}
-.lcard:active{background:var(--line-s)}
-.lcard.ov:before{background:var(--crim)}.lcard.ov{background:var(--crim-l);border-color:var(--crim-l)}
-.lcard.soon:before{background:var(--amb)}.lcard.soon{background:var(--amb-l);border-color:var(--amb-l)}
-.lcard.okl:before{background:var(--grn)}
-.lcard .txt{flex:1;min-width:0;padding:13px 0}
-.lcard .nm{display:block;font-size:17px;font-weight:800;line-height:1.25;letter-spacing:-.01em}
-.lcard .sub{display:block;font-size:13px;color:var(--mut);line-height:1.4;font-weight:600;margin-top:2px}
-.lcard .foot{display:flex;align-items:center;gap:13px;flex:0 0 auto}
-.lcard .code{font-size:10.5px;font-weight:800;letter-spacing:.06em;color:var(--mut);opacity:.6;white-space:nowrap;
- min-width:76px;text-align:right}
-.lcard .pill{font-size:12.5px;padding:6px 11px}
-.lcard .go{color:var(--mut);font-size:19px;line-height:1;opacity:.5}
-@media(max-width:620px){.lcard .code{display:none}.lcard{padding-right:12px}}
+.lcard:hover{border-color:var(--teal);box-shadow:0 1px 9px rgba(16,42,56,.08)}
+.lcard:active{transform:translateY(1px)}
+.lcard .nm{font-size:16px;font-weight:700;line-height:1.3;letter-spacing:-.005em}
+.lcard .sub{font-size:12.5px;color:var(--mut);font-weight:600;line-height:1.35}
+.lcard .foot{margin-top:11px;display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.lcard .state{font-size:13px;font-weight:700;color:var(--mut)}
+.lcard .code{font-size:10px;font-weight:700;letter-spacing:.05em;color:var(--mut);opacity:.45;white-space:nowrap}
+/* Late is the one loud thing on the screen. */
+.lcard.ov{border-color:var(--crim);background:var(--crim-l)}
+.lcard.ov:before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--crim)}
+.lcard.ov .state{color:var(--crim)}
+.lcard.soon{border-color:#e8c88a;background:var(--amb-l)}
+.lcard.soon:before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--amb)}
+.lcard.soon .state{color:var(--amb)}
+.lcard.okl .state{color:var(--grn)}
+@media(max-width:560px){.lcard{max-width:none}.lcard .code{display:none}}
 .pill{display:inline-flex;align-items:center;font-size:10.5px;font-weight:800;padding:4px 8px;border-radius:999px;letter-spacing:.02em;white-space:nowrap}
 .p-ov{background:var(--crim-l);color:var(--crim)}.p-soon{background:var(--amb-l);color:var(--amb)}
 .p-ok{background:var(--grn-l);color:var(--grn)}.p-ev{background:var(--vio-l);color:var(--vio)}
@@ -1129,9 +1134,9 @@ function card(i){const f=FORMS[i.code],st=instStatus(i);
  const big=byAsset?i.target:L(f.title);
  const small=byAsset?(L(f.title)+' · '+L(f.entry_cadence.label)):(L(f.entry_cadence.label)+(i.target?' · '+i.target:''));
  return'<button class="lcard '+cls+'" data-open="'+i.id+'">'+
-  '<span class="txt"><span class="nm">'+big+'</span><span class="sub">'+small+'</span></span>'+
-  '<span class="foot"><span class="pill '+st.pill+'">'+st.txt+'</span>'+
-   '<span class="code">'+f.code+'</span><span class="go">\u203a</span></span></button>'}
+  '<span class="nm">'+big+'</span><span class="sub">'+small+'</span>'+
+  '<span class="foot"><span class="state">'+st.txt+'</span>'+
+   '<span class="code">'+f.code+'</span></span></button>'}
 // Late first, then due soon, then the rest. A station should never have to
 // read every card to find the one it is behind on.
 const RHYTHMS=[
@@ -1156,7 +1161,7 @@ function groupedCards(list,empty){
   if(!inGroup.length)return;
   const late=inGroup.filter(function(i){const s=instStatus(i).s;
    return s==="overdue"||s==="blocked"||s==="soon"||s==="flagged"}).length;
-  out+='<h3 class="rhythm">'+L(r[1])+(late?'<span class="pill p-ov">'+late+' due</span>':'')+'</h3>'+
+  out+='<h3 class="rhythm">'+L(r[1])+(late?' <b>'+late+' due now</b>':'')+'</h3>'+
    '<div class="grid">'+inGroup.sort(byUrgency).map(card).join("")+'</div>'});
  return out}
 
