@@ -21,7 +21,7 @@ global.fetch=async()=>({ok:true,json:async()=>({})});
 
 const sandbox={};
 const run=new Function(code+`
-;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN};`);
+;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN,signableWhen};`);
 run.call(sandbox);
 const t=sandbox.__t;
 
@@ -247,6 +247,27 @@ check("a line closes for edits after the window", () => {
   const recs = t.savable(f, sh).filter(r => !t.rowLocked(r.src));
   if (recs.length !== 0) throw new Error("a closed line was queued for saving");
   t.S.open = null; t.S.sheets = {};
+});
+
+
+// A sheet is signed once it is finished. Signing one still being written on
+// leaves the station nowhere to record for the rest of its period.
+check("a sheet cannot be signed while its period is still running", () => {
+  const today = t.periodKeyFor("day");
+  const thisMonth = t.periodKeyFor("month");
+  const thisWeek = t.periodKeyFor("week");
+
+  const nowDay = t.signableWhen(today);
+  if (!nowDay || nowDay.when !== "tomorrow") throw new Error("today's sheet should say sign tomorrow");
+  if (t.signableWhen("2026-11-02")) throw new Error("a finished day must be signable");
+
+  const nowMonth = t.signableWhen(thisMonth);
+  if (!nowMonth || nowMonth.kind !== "month") throw new Error("this month's sheet should not be signable");
+  if (t.signableWhen("2026-10")) throw new Error("a finished month must be signable");
+
+  const nowWeek = t.signableWhen(thisWeek);
+  if (!nowWeek || nowWeek.kind !== "week") throw new Error("this week's sheet should not be signable");
+  if (t.signableWhen("2026-W1005")) throw new Error("a finished week must be signable");
 });
 
 setTimeout(() => {

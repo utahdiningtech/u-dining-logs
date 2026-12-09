@@ -84,15 +84,15 @@ const clearCookie = () => `${COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; M
 // business, which is the normal workflow. A week or month sheet signed while
 // its period is still running would lock the station out of the days still to
 // come, so that is refused and the reason is returned.
+// A sheet is signed once it is finished, the same as the paper one. Signing
+// while the period is still running locks the station out of a sheet it still
+// needs: sign a daily sheet at 2pm and the 3:30 and 5:30 checks have nowhere
+// to go. Reading a sheet is never restricted — only signing waits.
 function periodOpen(key, now) {
   const d = now || new Date();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;          // daily: always signable
-  if (/^\d{4}-W\d{4}$/.test(key)) {
-    return key === periodKey("week", d) ? "week" : null;
-  }
-  if (/^\d{4}-\d{2}$/.test(key)) {
-    return key === periodKey("month", d) ? "month" : null;
-  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) return key === periodKey("day", d) ? "day" : null;
+  if (/^\d{4}-W\d{4}$/.test(key)) return key === periodKey("week", d) ? "week" : null;
+  if (/^\d{4}-\d{2}$/.test(key)) return key === periodKey("month", d) ? "month" : null;
   return null;
 }
 
@@ -301,8 +301,11 @@ async function api(req, env, url) {
     if (sheet.status === "verified") return bad("Already verified.", 409);
     const stillOpen = periodOpen(sheet.period_key);
     if (stillOpen) {
+      const when = stillOpen === "day" ? "tomorrow"
+        : stillOpen === "week" ? "once the week ends"
+        : "once the month ends";
       return bad(
-        `This ${stillOpen}'s sheet is still running (${sheet.period_key}). Signing it now would stop the station recording for the rest of the ${stillOpen}. Sign it once the ${stillOpen} is over.`,
+        `This sheet is still being written on (${sheet.period_key}). Signing it now would leave the station nowhere to record for the rest of the ${stillOpen}. Sign it ${when}.`,
         409
       );
     }
