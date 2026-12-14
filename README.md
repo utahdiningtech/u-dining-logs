@@ -27,7 +27,7 @@ Each definition carries:
 
 **Station tablet** — what an hourly associate sees. Location → key → station, then only that station's logs. The unit's shared logs are the "Unit logs" choice on the station screen. If a submission fails, the entries stay on the device and the associate presses Submit again.
 
-**Dashboard** — what a manager sees, behind an email + PIN sign-in. Scoped to the locations that manager is mapped to. Shows what's overdue by cadence, what's out of range, what's missing a corrective action. Open any sheet to read its entries, then verify to lock it read-only. "Export for auditor" renders the sheet back into the Compass paper layout.
+**Dashboard** — what a manager sees after sign-in with an email and a password. The "Sign in" button is at the top right. Without a sign-in, Dashboard and Settings show only a "For managers only" notice. Station logs never need an account. Scoped to the locations that manager is mapped to. Shows what's overdue by cadence, what's out of range, what's missing a corrective action. Open any sheet to read its entries, then verify to lock it read-only. "Export for auditor" renders the sheet back into the Compass paper layout.
 
 **Settings** — admin only. Two checkbox grids set the forms for each location and the locations for each manager. The last row of each grid adds a location or a manager. A click on a name edits it. Delete asks you to type "delete", and you cannot undo it. The records of a deleted location stay in the database. An admin sees every location.
 

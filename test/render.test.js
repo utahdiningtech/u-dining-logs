@@ -21,7 +21,7 @@ global.fetch=async()=>({ok:true,json:async()=>({})});
 
 const sandbox={};
 const run=new Function(code+`
-;this.__t={renderManager,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN,signableWhen,sheetRows,scopeSheets,needsInitials,badVal,impossible,rowFlagged,rhythmOf,groupedCards,RHYTHMS,fieldCell};`);
+;this.__t={renderManager,renderAdmin,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN,signableWhen,sheetRows,scopeSheets,needsInitials,badVal,impossible,rowFlagged,rhythmOf,groupedCards,RHYTHMS,fieldCell};`);
 run.call(sandbox);
 const t=sandbox.__t;
 
@@ -32,6 +32,13 @@ console.log("instances:",t.INST.length,"forms:",Object.keys(t.FORMS).length);
 
 check("instStatus with no live data",()=>{const st=t.instStatus(t.INST[0]);if(st.txt!=="Not started")throw new Error("expected Not started, got "+st.txt)});
 check("station card renders",()=>t.card(t.INST[0]));
+
+check("signed out, dashboard and settings show a notice and no password box",()=>{
+ const set=document.getElementById("setBody"),wrap=El("w"),qs=document.querySelector;
+ document.querySelector=()=>wrap;t.renderManager();document.querySelector=qs;t.renderAdmin();
+ for(const h of[wrap.innerHTML,set.innerHTML]){
+  if(!h.includes("For managers only"))throw new Error("notice missing");
+  if(h.includes("password\""))throw new Error("sign-in form still blocks the page")}});
 
 // sign a manager in and give them a live sheet
 t.S.mgr={email:"m@x.com",name:"M",role:"manager",locations:[t.LOCS[0].id]};
