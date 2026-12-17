@@ -21,7 +21,7 @@ global.fetch=async()=>({ok:true,json:async()=>({})});
 
 const sandbox={};
 const run=new Function(code+`
-;this.__t={renderManager,renderAdmin,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN,signableWhen,sheetRows,scopeSheets,needsInitials,badVal,impossible,rowFlagged,rhythmOf,groupedCards,RHYTHMS,fieldCell};`);
+;this.__t={renderManager,renderAdmin,renderStation,renderGate,instStatus,INST,FORMS,S,LOCS,renderReview,card,periodKeyFor,nowStamp,rebuildInstances,savable,clean,sheet,rowStarted,prefillRows,liveKey,loadLiveForManager,sheetsOn,periodKeyOn,formRunsAt,rowLocked,savable,EDIT_WINDOW_MIN,signableWhen,sheetRows,scopeSheets,needsInitials,badVal,impossible,rowFlagged,rhythmOf,groupedCards,RHYTHMS,fieldCell,shownCols,renderSlots};`);
 run.call(sandbox);
 const t=sandbox.__t;
 
@@ -398,6 +398,31 @@ check("dates that are not today open a calendar", () => {
   // the stamped "Date" column stays a plain box, because it is filled in already
   const d = t.FORMS["QAF-03"].columns.find(c => c.key === "date");
   if (d && d.type !== "date") throw new Error("today's date column should not have changed");
+});
+
+// The station name sits in the header already. Repeating it down a column is
+// noise, but it must still be written into each saved entry.
+check("a station sheet does not redraw the station on every row", () => {
+  const i = t.INST.find(x => x.code === "QAF-03");
+  const f = t.FORMS[i.code];
+  if (!f.columns.some(c => c.key === "station_unit")) throw new Error("QAF-03 lost its station column");
+  if (t.shownCols(f).some(c => c.key === "station_unit")) throw new Error("the station column is still drawn");
+  t.S.open = i.id; t.S.sheets = {};
+  const sh = t.sheet(i.id);
+  t.prefillRows(f, sh, i);
+  const html = t.renderSlots(f, sh);
+  if (html.indexOf(i.target) >= 0) throw new Error("the station name is still in the grid");
+  // but a real entry still carries it
+  sh.rows[0].product = "Mac and cheese"; delete sh.rows[0]._auto;
+  const recs = t.savable(f, sh);
+  if (!recs.length || recs[0].data.station_unit !== i.target)
+    throw new Error("the saved entry lost its station");
+  // a location-scoped sheet keeps the column, because its rows differ
+  const loc = Object.keys(t.FORMS).map(k => t.FORMS[k])
+    .find(x => x.scope !== "station" && (x.columns || []).some(c => c.key === "station_unit"));
+  if (loc && !t.shownCols(loc).some(c => c.key === "station_unit"))
+    throw new Error("a non-station sheet must keep its station column");
+  t.S.open = null; t.S.sheets = {};
 });
 
 setTimeout(() => {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>U Dining Food Safety Logs — Working Demo</title>
+<title>U Dining Food Safety Logs</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="claude:search" content="An interactive demo of a digital food-safety logging app for university dining kitchens, replacing paper QAF log forms. Fifteen forms are defined as data and drawn by one engine, scoped per location, per station, per cooler or per delivery trip. A station tablet view lets staff fill temperature, sanitizer, holding, production and checklist logs with out-of-range readings flagged and a corrective action forced before submit. A manager dashboard rolls up what is overdue by each form's own cadence.">
 <style>
@@ -151,8 +151,8 @@ h2.sec span{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px;
 .signin{display:grid;gap:14px}
 .signin h3,.signin p,.signin .btns{margin:0!important}
 .signin .help{font-size:12.5px;color:var(--mut)}
-.gloc{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:9px}
-.gloc button{background:var(--bg);border:1px solid var(--line);border-radius:var(--rad);min-height:64px;padding:15px 10px;font-size:14px;font-weight:700;cursor:pointer;line-height:1.3}
+.gloc{display:flex;flex-wrap:wrap;justify-content:center;gap:9px}
+.gloc button{flex:1 1 152px;max-width:240px;background:var(--bg);border:1px solid var(--line);border-radius:var(--rad);min-height:64px;padding:15px 10px;font-size:14px;font-weight:700;cursor:pointer;line-height:1.3}
 .gloc button:hover{border-color:var(--teal);color:var(--teal)}
 .orline{display:flex;align-items:center;gap:12px;margin:22px 0 10px;color:var(--mut);font-size:12.5px;font-weight:600}
 .orline:before,.orline:after{content:"";flex:1;height:1px;background:var(--line)}
@@ -487,6 +487,7 @@ details.removed summary{cursor:pointer;color:var(--mut);font-size:13px;font-weig
 .setgrid .addrow form{display:flex;gap:8px}
 .setgrid .addrow .btn{flex:none;white-space:nowrap}
 .setgrid .addrow .inp{flex:none;width:230px}
+.setgrid .addrow form.two .inp{width:186px}
 .who{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .del{flex:none;border:1px solid transparent;background:none;border-radius:8px;min-height:36px;padding:0 10px;color:var(--crim);font-size:13px;font-weight:700;cursor:pointer}
 .del:hover{border-color:var(--crim);background:var(--crim-l)}
@@ -500,7 +501,7 @@ dialog.confirm .btns{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8p
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:70;background:var(--teal-d);color:#fff;border-radius:12px;padding:13px 20px;font-size:14px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:min(92vw,480px)}
 .toast.bad{background:#a6192e}
 .toast[hidden]{display:none}
-@media(max-width:560px){.grid th:first-child{min-width:170px;max-width:170px}.who{flex-wrap:wrap;gap:4px}.del{margin-left:-10px}.grid .addrow form{flex-direction:column}.grid .addrow .inp{width:100%}.edit{padding:0 14px}.acts{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}}
+@media(max-width:560px){.grid th:first-child{min-width:170px;max-width:170px}.who{flex-wrap:wrap;gap:4px}.del{margin-left:-10px}.setgrid .addrow form{flex-direction:column}.setgrid .addrow .inp,.setgrid .addrow form.two .inp{width:100%}.edit{padding:0 14px}.acts{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}}
 </style>
 
 <style>
@@ -929,7 +930,9 @@ function paintSettings(){
  // A cooler or wash-sink form cannot run until the location has one.
  const needs=(l,c)=>{const t=c==="QAF-34"?"wash_station":FORMS[c].asset_type;
   return t==="cold_unit"?(l.cold_units.length?"":"a cooler"):t==="wash_station"?(l.wash_stations.length?"":"a wash sink"):""};
- const addRow=(id,type,ph,label,cols)=>'<tr class="addrow"><th scope="row"><form data-new="'+id+'" novalidate><input class="inp" id="'+id+'" type="'+type+'" maxlength="60" placeholder="'+ph+'" aria-label="'+ph+'"><button class="btn go">'+label+'</button></form></th><td colspan="'+cols+'"></td></tr>';
+ const addRow=(id,type,ph,label,cols,ph2)=>'<tr class="addrow"><th scope="row"><form data-new="'+id+'"'+(ph2?' class="two"':'')+' novalidate><input class="inp" id="'+id+'" type="'+type+'" maxlength="60" placeholder="'+ph+'" aria-label="'+ph+'">'+
+  (ph2?'<input class="inp" data-second="1" type="text" maxlength="60" placeholder="'+ph2+'" aria-label="'+ph2+'">':'')+
+  '<button class="btn go">'+label+'</button></form></th><td colspan="'+cols+'"></td></tr>';
  const del=(type,x)=>'<button class="del" data-del="'+type+'" data-id="'+x.id+'" aria-label="Delete '+q(x.name)+'">Delete</button>';
  const removed=(list,path,sub)=>list.length?'<details class="removed"><summary>Removed ('+list.length+')</summary><div class="rows">'+list.map(x=>
    '<div class="item"><span class="tx"><b>'+q(x.name)+'</b><small>'+q(sub(x))+'</small></span><button class="btn quiet" data-restore="'+x.id+'" data-path="'+path+'">Restore</button>'+del(path==="/admin/locations/"?"loc":"ppl",x)+'</div>').join("")+'</div></details>':'';
@@ -940,7 +943,7 @@ function paintSettings(){
    locs.map(l=>'<tr><th scope="row"><div class="who"><div><button class="name" data-edit="loc" data-id="'+l.id+'">'+q(l.name)+'</button><small>'+plural(l.stations.length,"station")+' · '+plural(l.cold_units.length,"cooler")+'</small></div>'+del("loc",l)+'</div></th>'+
     ORDER.map(c=>{const n=needs(l,c);return n?'<td class="na" title="Add '+n+' first">–</td>':
      box('data-fl="'+l.id+'" data-fc="'+c+'"',l.off.indexOf(c)<0,false,l.name+", "+FORMS[c].title.en)}).join("")+'</tr>').join("")+
-   addRow("newLoc","text","New location name","Add location",ORDER.length)+'</tbody></table></div>'+
+   addRow("newLoc","text","New location name","Add location",ORDER.length,"First station, e.g. Grill")+'</tbody></table></div>'+
   removed(SET.locs.filter(l=>!l.active),"/admin/locations/",()=>"Records are kept")+
 
   '<h2 class="sec">Manager access <span>Tick a location to let that manager see its forms. Click a name to change it.</span></h2>'+
@@ -975,10 +978,13 @@ function paintSettings(){
  host.querySelectorAll("[data-new]").forEach(f=>f.onsubmit=async function(e){e.preventDefault();
   const isLoc=f.dataset.new==="newLoc",input=f.querySelector("input"),btn=f.querySelector("button"),v=input.value.trim();
   if(isLoc?!v:!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){toast(isLoc?"Give the location a name.":"Enter a valid email address.",true);input.focus();return}
+  // Every location needs one station to start. Asking for its real name beats
+  // inventing "Kitchen", which nobody ever goes back and renames.
+  const second=f.querySelector("[data-second]"),first=second?second.value.trim():"";
+  if(isLoc&&!first){toast("Name the first station, e.g. Grill.",true);second.focus();return}
   btn.disabled=true;
   const email=v.toLowerCase();
-  // A location must have a station, so a new one starts with "Kitchen".
-  const r=isLoc?await POST("/admin/locations",{name:v,unit:"",stations:["Kitchen"],cold_units:[],wash_stations:[],off:[]})
+  const r=isLoc?await POST("/admin/locations",{name:v,unit:"",stations:[first],cold_units:[],wash_stations:[],off:[]})
    :await POST("/admin/users",{email:email,role:"manager",locations:[]});
   if(!r.ok){btn.disabled=false;toast(r.error,true);return}
   SET.invite=isLoc?null:{token:r.setup_token,label:"Send this one-time link to "+email+" to set a password."};
@@ -1623,10 +1629,17 @@ const BANDS={"QAF-05":[[1,PT("Instruction","Instrucción")],
  [3,PT("At 6 total hours, at or below 41°F.","A las 6 horas en total, 41°F o menos.")],
  [1,null]]};
 const GROUP_STARTS={"QAF-05":["cook_time","cool_start","t2_time","t6_time"],"LOC-CHICKEN":["hold_temp"]};
+// The station is named in the breadcrumb and again in the paper header, so a
+// column repeating it on every row is a stack of grey boxes saying nothing,
+// and it steals the width the product name needs. Still saved, just not drawn.
+function shownCols(f){return (f.columns||[]).filter(function(c){
+ return !(c.key==="station_unit"&&f.scope==="station")})}
+
 function renderRows(f,sh){
  const G=f.groups||1,starts=GROUP_STARTS[f.code]||[],cols=[];
- f.columns.forEach(c=>{if(!c.grouped)cols.push({c,k:c.key,gs:starts.indexOf(c.key)>=0})});
- for(let g=0;g<G;g++)f.columns.filter(c=>c.grouped).forEach((c,n)=>cols.push({c,k:c.key+(g?g+1:""),gs:n===0}));
+ const fc=shownCols(f);
+ fc.forEach(c=>{if(!c.grouped)cols.push({c,k:c.key,gs:starts.indexOf(c.key)>=0})});
+ for(let g=0;g<G;g++)fc.filter(c=>c.grouped).forEach((c,n)=>cols.push({c,k:c.key+(g?g+1:""),gs:n===0}));
  let head="";
  const band=BANDS[f.code];
  if(band)head+='<tr>'+band.map(([n,t])=>'<th class="instr"'+(n>1?' colspan="'+n+'"':'')+'>'+(t?L(t):'')+'</th>').join("")+'</tr>';
@@ -1645,16 +1658,16 @@ function renderRows(f,sh){
  return'<div class="tblwrap"><table><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'}
 
 function renderSlots(f,sh){
- const trail=f.trailing||[],now=nowH();
+ const trail=f.trailing||[],now=nowH(),fc=shownCols(f);
  let cur=0;f.slots.forEach((s,n)=>{if(parseT(s)<=now+.5)cur=n});
  const mark=n=>n===cur?' class="cur"':'';
- let head='<tr><th class="big" colspan="'+f.columns.length+'"><b>'+L(PT("Time","Hora"))+' →</b></th>'+
+ let head='<tr><th class="big" colspan="'+fc.length+'"><b>'+L(PT("Time","Hora"))+' →</b></th>'+
   f.slots.map((s,n)=>'<th'+mark(n)+'><b>'+s+'</b></th>').join("")+
   trail.map(c=>'<th rowspan="2">'+bi(c.label)+'</th>').join("")+'</tr>'+
-  '<tr>'+f.columns.map(c=>'<th>'+bi(c.label)+'</th>').join("")+'<th colspan="'+f.slots.length+'">'+bi(PT("Internal temperature","Temperatura interna"))+'</th></tr>';
+  '<tr>'+fc.map(c=>'<th>'+bi(c.label)+'</th>').join("")+'<th colspan="'+f.slots.length+'">'+bi(PT("Internal temperature","Temperatura interna"))+'</th></tr>';
  let body="";
  sh.rows.forEach((r,idx)=>{
-  let tds=f.columns.map(c=>'<td>'+fieldCell(c,r,idx)+'</td>').join("");
+  let tds=fc.map(c=>'<td>'+fieldCell(c,r,idx)+'</td>').join("");
   for(let s=0;s<f.slots.length;s++)tds+='<td'+mark(s)+'>'+fieldCell(f.slot_field,r,idx,"s"+s)+'</td>';
   tds+=trail.map(c=>c.key==="corrective"?'<td'+(rowNeedsAction(f,r)?' class="req"':'')+' data-fixcell="'+idx+'">'+fieldCell(c,r,idx)+'</td>':'<td>'+fieldCell(c,r,idx)+'</td>').join("");
   body+='<tr class="row'+(idx%2?' alt':'')+'">'+tds+'</tr>'});
